@@ -210,6 +210,8 @@ function applySheetColumnFormats(sheet, sheetName) {
     sheet.getRange(2, 6, maxRows - 1, 1).setDataValidation(userStatusRule);
   } else if (sheetName === SHEET_NAMES.SETTINGS) {
     sheet.getRange(2, 1, maxRows - 1, 2).setNumberFormat('@');
+  } else if (sheetName === SHEET_NAMES.RECURRING) {
+    applyRecurringSheetFormats(sheet);
   }
 }
 

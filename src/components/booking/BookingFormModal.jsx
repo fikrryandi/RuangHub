@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { BookingSuccessCard } from './BookingSuccessCard';
-import { KEPERLUAN_OPTIONS } from '../../config/constants';
 import { api } from '../../services/api';
 import { useLiveData } from '../../hooks/useLiveData';
 import { useToast } from '../../contexts/ToastContext';
@@ -34,6 +33,7 @@ export function BookingFormModal({
   onClose,
   room,
   bookings = [],
+  recurringSchedules = [],
   settings = {},
   initialDate = '',
   initialStart = '',
@@ -58,7 +58,7 @@ export function BookingFormModal({
   const [form, setForm] = useState({
     nama_pemesan: '',
     asal_instansi: '',
-    keperluan: 'Rapat',
+    keperluan: '',
     keterangan: '',
     tanggal: initialDate || nowParts.dateStr,
     jam_mulai: initialStart || '09:00',
@@ -118,7 +118,7 @@ export function BookingFormModal({
     });
   }, [timeOptions, form.jam_mulai, maxDurasiJam]);
 
-  // Validasi live konflik slot secara otomatis saat bookings terupdate oleh mesin LIVE
+  // Validasi live konflik slot secara otomatis saat bookings atau jadwal tetap terupdate
   const liveConflict = useMemo(() => {
     if (!room || !form.tanggal || !form.jam_mulai || !form.jam_selesai) return { conflict: false };
     if (timeToMinutes(form.jam_selesai) <= timeToMinutes(form.jam_mulai)) return { conflict: false };
@@ -128,10 +128,11 @@ export function BookingFormModal({
       jamMulai: form.jam_mulai,
       jamSelesai: form.jam_selesai,
       bookings,
+      recurringSchedules,
       settings,
       syncedNow,
     });
-  }, [room, form.tanggal, form.jam_mulai, form.jam_selesai, bookings, settings, syncedNow]);
+  }, [room, form.tanggal, form.jam_mulai, form.jam_selesai, bookings, recurringSchedules, settings, syncedNow]);
 
   const liveSuggestions = useMemo(() => {
     if (!room || !liveConflict.conflict) return [];
@@ -141,10 +142,11 @@ export function BookingFormModal({
       tanggal: form.tanggal,
       durationMin: dur,
       bookings,
+      recurringSchedules,
       settings,
       syncedNow,
     });
-  }, [room, liveConflict.conflict, form.tanggal, form.jam_mulai, form.jam_selesai, bookings, settings, syncedNow]);
+  }, [room, liveConflict.conflict, form.tanggal, form.jam_mulai, form.jam_selesai, bookings, recurringSchedules, settings, syncedNow]);
 
   const blockUntil = useMemo(
     () => computeBlockUntil(form.jam_selesai, toleransiMin, jamTutup),
@@ -173,7 +175,7 @@ export function BookingFormModal({
   const validateBeforeSummary = () => {
     if (!form.nama_pemesan.trim()) return 'Nama lengkap wajib diisi.';
     if (!form.asal_instansi.trim()) return 'Asal / instansi wajib diisi.';
-    if (!form.keperluan.trim()) return 'Keperluan / kepentingan wajib dipilih.';
+    if (!form.keperluan.trim()) return 'Keperluan / kepentingan wajib diisi.';
     if (!form.tanggal) return 'Tanggal booking wajib diisi.';
     if (form.tanggal < nowParts.dateStr) return 'Tanggal tidak boleh di masa lalu.';
     if (!form.jam_mulai || !form.jam_selesai) return 'Jam mulai dan estimasi selesai wajib diisi.';
@@ -466,18 +468,14 @@ export function BookingFormModal({
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
                 Keperluan <span className="text-rose-500">*</span>
               </label>
-              <select
+              <input
+                type="text"
                 required
                 value={form.keperluan}
                 onChange={(e) => updateField('keperluan', e.target.value)}
+                placeholder="Contoh: Rapat Koordinasi, Training, Audit..."
                 className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
-              >
-                {KEPERLUAN_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div>

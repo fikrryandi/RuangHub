@@ -29,7 +29,7 @@ import {
 
 export function HomePage() {
   const { getSyncedNow } = useLiveData();
-  const { rooms, bookings, settings, isLoading, isError } = usePublicLiveData();
+  const { rooms, bookings, recurringSchedules, settings, isLoading, isError } = usePublicLiveData();
 
   const syncedNow = getSyncedNow();
   const todayStr = getWibParts(syncedNow).dateStr;
@@ -62,6 +62,7 @@ export function HomePage() {
           jamMulai,
           jamSelesai,
           bookings,
+          recurringSchedules,
           settings,
           syncedNow,
         });
@@ -96,6 +97,7 @@ export function HomePage() {
     jamMulai,
     jamSelesai,
     bookings,
+    recurringSchedules,
     settings,
     syncedNow,
     searchText,
@@ -508,6 +510,7 @@ export function HomePage() {
         onClose={() => setBookingRoom(null)}
         room={bookingRoom}
         bookings={bookings}
+        recurringSchedules={recurringSchedules}
         settings={settings}
         initialDate={tanggal}
         initialStart={jamMulai}

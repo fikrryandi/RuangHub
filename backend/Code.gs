@@ -131,6 +131,14 @@ function doPost(e) {
         return jsonResponse(handleGetReports(body));
       case 'updateSettings':
         return jsonResponse(handleUpdateSettings(body));
+      case 'getRecurringSchedules':
+        return jsonResponse(handleGetRecurringSchedules(body));
+      case 'saveRecurringSchedule':
+        return jsonResponse(handleSaveRecurringSchedule(body));
+      case 'toggleRecurringSchedule':
+        return jsonResponse(handleToggleRecurringSchedule(body));
+      case 'deleteRecurringSchedule':
+        return jsonResponse(handleDeleteRecurringSchedule(body));
 
       default:
         return jsonResponse({ ok: false, error: 'Aksi POST tidak dikenali: ' + action });

@@ -109,7 +109,7 @@ function handleCreateBooking(body, isAdminManual) {
   var roomId = String(body.room_id || '').trim();
   var namaPemesan = sanitizeText(body.nama_pemesan, 120);
   var asalInstansi = sanitizeText(body.asal_instansi, 150);
-  var keperluan = sanitizeText(body.keperluan, 80);
+  var keperluan = sanitizeText(body.keperluan, 150);
   var keterangan = sanitizeText(body.keterangan || '', 400);
   var noHp = sanitizePhone(body.no_hp || '');
   var tanggal = String(body.tanggal || '').trim();
@@ -363,6 +363,39 @@ function checkBookingConflict(opts) {
 
   var todayStr = formatWibDate(now);
   var closeMin = timeToMinutes(settings.jam_tutup || '21:00');
+  var dayOfWeek = getWibDayOfWeek(tanggal);
+
+  // 1. Cek bentrok dengan Jadwal Tetap (Recurring Schedules) aktif pada hari & ruangan ini
+  var recurringList = getActiveRecurringSchedules();
+  for (var r = 0; r < recurringList.length; r++) {
+    var rec = recurringList[r];
+    if (rec.room_id !== roomId) continue;
+    if (Number(rec.hari) !== dayOfWeek) continue;
+
+    var recStart = timeToMinutes(rec.jam_mulai);
+    var recBlockEnd = Math.min(
+      timeToMinutes(rec.jam_blokir_sampai || rec.jam_selesai),
+      closeMin
+    );
+    if (startMin < recBlockEnd && blockUntilMin > recStart) {
+      return {
+        conflict: true,
+        reason:
+          'Jadwal bentrok dengan Jadwal Tetap setiap hari ' +
+          (DAYS_ID_BACKEND[dayOfWeek] || '') +
+          ' pukul ' +
+          rec.jam_mulai +
+          ' - ' +
+          rec.jam_selesai +
+          ' WIB (' +
+          rec.judul_kegiatan +
+          (rec.asal_instansi ? ' - ' + rec.asal_instansi : '') +
+          ', blokir s/d ' +
+          (rec.jam_blokir_sampai || rec.jam_selesai) +
+          ' WIB).',
+      };
+    }
+  }
 
   for (var i = 0; i < allBookings.length; i++) {
     var b = allBookings[i];
@@ -788,6 +821,7 @@ function handleGetAdminBookings(body) {
     server_timestamp_ms: now.getTime(),
     bookings: enriched,
     rooms: rooms,
+    recurring_schedules: getActiveRecurringSchedules(),
     settings: settings,
   };
 }

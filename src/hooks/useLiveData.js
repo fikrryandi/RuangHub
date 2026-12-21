@@ -33,6 +33,7 @@ export function usePublicLiveData() {
     ...query,
     rooms: query.data?.rooms || [],
     bookings: query.data?.bookings || [],
+    recurringSchedules: query.data?.recurring_schedules || [],
     settings: { ...DEFAULT_SETTINGS_FALLBACK, ...(query.data?.settings || {}) },
   };
 }

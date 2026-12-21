@@ -26,6 +26,7 @@ import { AdminsManagePage } from './pages/admin/AdminsManagePage';
 import { ReportsPage } from './pages/admin/ReportsPage';
 import { LogsPage } from './pages/admin/LogsPage';
 import { SettingsPage } from './pages/admin/SettingsPage';
+import { RecurringSchedulesPage } from './pages/admin/RecurringSchedulesPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -95,6 +96,14 @@ export default function App() {
                       <Route path="buat-booking" element={<ManualBookingPage />} />
 
                       {/* Khusus Super Admin */}
+                      <Route
+                        path="jadwal-tetap"
+                        element={
+                          <ProtectedRoute requireSuperAdmin>
+                            <RecurringSchedulesPage />
+                          </ProtectedRoute>
+                        }
+                      />
                       <Route
                         path="kelola-admin"
                         element={

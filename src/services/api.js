@@ -285,4 +285,8 @@ export const api = {
   getReports: (start_date = '', end_date = '') =>
     requestPost('getReports', { start_date, end_date }, true),
   updateSettings: (settings) => requestPost('updateSettings', { settings }, true),
+  getRecurringSchedules: () => requestPost('getRecurringSchedules', {}, true),
+  saveRecurringSchedule: (payload) => requestPost('saveRecurringSchedule', payload, true),
+  toggleRecurringSchedule: (id) => requestPost('toggleRecurringSchedule', { id }, true),
+  deleteRecurringSchedule: (id) => requestPost('deleteRecurringSchedule', { id }, true),
 };

@@ -6,11 +6,9 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useLiveData } from '../../hooks/useLiveData';
 import { useToast } from '../../contexts/ToastContext';
 import { BookingSuccessCard } from '../../components/booking/BookingSuccessCard';
-import { KEPERLUAN_OPTIONS } from '../../config/constants';
 import {
   computeBlockUntil,
   evaluateRoomConflict,
-  generateTimeOptions,
   getWibParts,
   timeToMinutes,
 } from '../../utils/time';
@@ -33,6 +31,7 @@ export function ManualBookingPage() {
 
   const rooms = (query.data?.rooms || []).filter((r) => r.status === 'aktif');
   const bookings = query.data?.bookings || [];
+  const recurringSchedules = query.data?.recurring_schedules || [];
   const settings = query.data?.settings || {};
   const jamBuka = settings.jam_buka || '07:00';
   const jamTutup = settings.jam_tutup || '21:00';
@@ -42,7 +41,7 @@ export function ManualBookingPage() {
     room_id: '',
     nama_pemesan: '',
     asal_instansi: '',
-    keperluan: 'Rapat',
+    keperluan: '',
     keterangan: '',
     no_hp: '',
     tanggal: todayStr,
@@ -56,7 +55,6 @@ export function ManualBookingPage() {
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
 
-  const timeOptions = useMemo(() => generateTimeOptions(jamBuka, jamTutup, 30), [jamBuka, jamTutup]);
   const selectedRoom = rooms.find((r) => r.id === form.room_id) || rooms[0];
   const effectiveRoomId = form.room_id || selectedRoom?.id || '';
 
@@ -73,10 +71,11 @@ export function ManualBookingPage() {
       jamMulai: form.jam_mulai,
       jamSelesai: form.jam_selesai,
       bookings,
+      recurringSchedules,
       settings,
       syncedNow,
     });
-  }, [effectiveRoomId, form.tanggal, form.jam_mulai, form.jam_selesai, bookings, settings, syncedNow]);
+  }, [effectiveRoomId, form.tanggal, form.jam_mulai, form.jam_selesai, bookings, recurringSchedules, settings, syncedNow]);
 
   const blockUntil = computeBlockUntil(form.jam_selesai, toleransi, jamTutup);
 
@@ -224,17 +223,14 @@ export function ManualBookingPage() {
             <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
               Keperluan *
             </label>
-            <select
+            <input
+              type="text"
+              required
               value={form.keperluan}
               onChange={(e) => setForm({ ...form, keperluan: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
-            >
-              {KEPERLUAN_OPTIONS.map((k) => (
-                <option key={k} value={k}>
-                  {k}
-                </option>
-              ))}
-            </select>
+              placeholder="Contoh: Rapat Koordinasi, Training, Audit..."
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+            />
           </div>
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">

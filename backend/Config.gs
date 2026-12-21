@@ -21,6 +21,7 @@ var SHEET_NAMES = {
   SESSIONS: 'Sessions',
   LOGS: 'Logs',
   SETTINGS: 'Settings',
+  RECURRING: 'RecurringSchedules',
 };
 
 var HEADERS = {
@@ -64,7 +65,23 @@ var HEADERS = {
   Sessions: ['token', 'user_id', 'expired_at'],
   Logs: ['timestamp', 'user', 'aksi', 'detail'],
   Settings: ['key', 'value'],
+  RecurringSchedules: [
+    'id',
+    'room_id',
+    'hari',
+    'jam_mulai',
+    'jam_selesai',
+    'jam_blokir_sampai',
+    'judul_kegiatan',
+    'penanggung_jawab',
+    'asal_instansi',
+    'status',
+    'created_by',
+    'created_at',
+  ],
 };
+
+var DAYS_ID_BACKEND = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
 var BLOCKING_STATUSES = ['pending', 'approved', 'berlangsung'];
 

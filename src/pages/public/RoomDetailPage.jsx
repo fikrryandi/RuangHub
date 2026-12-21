@@ -27,7 +27,7 @@ import {
 export function RoomDetailPage() {
   const { id } = useParams();
   const { getSyncedNow } = useLiveData();
-  const { rooms, bookings, settings, isLoading } = usePublicLiveData();
+  const { rooms, bookings, recurringSchedules, settings, isLoading } = usePublicLiveData();
 
   const syncedNow = getSyncedNow();
   const todayStr = getWibParts(syncedNow).dateStr;
@@ -45,10 +45,11 @@ export function RoomDetailPage() {
       roomId: room.id,
       tanggal: selectedDate,
       bookings,
+      recurringSchedules,
       settings,
       syncedNow,
     });
-  }, [room, selectedDate, bookings, settings, syncedNow]);
+  }, [room, selectedDate, bookings, recurringSchedules, settings, syncedNow]);
 
   const layouts = useMemo(
     () => (room ? parseLayoutCapacities(room.tipe_layout, room.kapasitas) : []),
@@ -270,6 +271,7 @@ export function RoomDetailPage() {
               roomId={room.id}
               tanggal={selectedDate}
               bookings={bookings}
+              recurringSchedules={recurringSchedules}
               settings={settings}
               syncedNow={syncedNow}
               onSelectSlot={handleSelectAvailableSlot}
@@ -296,6 +298,7 @@ export function RoomDetailPage() {
         onClose={() => setModalOpen(false)}
         room={room}
         bookings={bookings}
+        recurringSchedules={recurringSchedules}
         settings={settings}
         initialDate={selectedDate}
         initialStart={preselectedStart}

@@ -8,6 +8,7 @@ import { BLOCKING_STATUSES, MONTHS_ID } from '../../config/constants';
 import {
   formatTanggalId,
   generateTimeOptions,
+  getDayOfWeekWib,
   getWibParts,
   timeToMinutes,
 } from '../../utils/time';
@@ -37,6 +38,19 @@ export function CalendarPage() {
 
   const rooms = query.data?.rooms || [];
   const settings = query.data?.settings || {};
+  const roomsMap = useMemo(() => {
+    const m = {};
+    rooms.forEach((r) => {
+      m[r.id] = r.nama;
+    });
+    return m;
+  }, [rooms]);
+  const recurringSchedules = useMemo(() => {
+    return (query.data?.recurring_schedules || []).filter((r) => {
+      if (roomFilter && r.room_id !== roomFilter) return false;
+      return String(r.status || 'aktif').toLowerCase() === 'aktif';
+    });
+  }, [query.data?.recurring_schedules, roomFilter]);
   const bookings = useMemo(() => {
     return (query.data?.bookings || []).filter((b) => {
       if (roomFilter && b.room_id !== roomFilter) return false;
@@ -93,6 +107,28 @@ export function CalendarPage() {
     );
     return map;
   }, [bookings]);
+
+  const getItemsForDate = (dateStr) => {
+    const regular = bookingsByDate[dateStr] || [];
+    const dow = getDayOfWeekWib(dateStr);
+    const recItems = recurringSchedules
+      .filter((r) => Number(r.hari) === dow)
+      .map((r) => ({
+        id: `rec-${r.id}-${dateStr}`,
+        is_recurring: true,
+        room_id: r.room_id,
+        room_name: roomsMap[r.room_id] || r.room_id,
+        nama_pemesan: r.penanggung_jawab || 'Jadwal Tetap',
+        asal_instansi: r.asal_instansi || 'Rutin Mingguan',
+        keperluan: r.judul_kegiatan,
+        tanggal: dateStr,
+        jam_mulai: r.jam_mulai,
+        jam_selesai: r.jam_selesai,
+        jam_blokir_sampai: r.jam_blokir_sampai || r.jam_selesai,
+        status: 'approved',
+      }));
+    return [...recItems, ...regular].sort((a, b) => a.jam_mulai.localeCompare(b.jam_mulai));
+  };
 
   const [ay, am] = anchorDate.split('-').map(Number);
   const periodLabel =
@@ -190,7 +226,7 @@ export function CalendarPage() {
           </div>
           <div className="grid grid-cols-7 divide-x divide-y divide-slate-100 dark:divide-navy-800">
             {monthDays.map((cell) => {
-              const items = bookingsByDate[cell.dateStr] || [];
+              const items = getItemsForDate(cell.dateStr);
               const isToday = cell.dateStr === todayStr;
               return (
                 <div
@@ -222,7 +258,9 @@ export function CalendarPage() {
                       <div
                         key={b.id}
                         className={`truncate rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
-                          b.is_overdue
+                          b.is_recurring
+                            ? 'bg-violet-100 text-violet-900 dark:bg-violet-500/25 dark:text-violet-200'
+                            : b.is_overdue
                             ? 'bg-amber-200 text-amber-950'
                             : b.status === 'berlangsung'
                             ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/25 dark:text-emerald-200'
@@ -231,6 +269,7 @@ export function CalendarPage() {
                             : 'bg-sky-100 text-sky-900 dark:bg-sky-500/20 dark:text-sky-200'
                         }`}
                       >
+                        {b.is_recurring ? '★ ' : ''}
                         {b.jam_mulai} {b.room_name}
                       </div>
                     ))}
@@ -251,7 +290,7 @@ export function CalendarPage() {
       {view === 'week' && (
         <div className="grid gap-3 md:grid-cols-7">
           {weekDays.map((dateStr) => {
-            const items = bookingsByDate[dateStr] || [];
+            const items = getItemsForDate(dateStr);
             const isToday = dateStr === todayStr;
             return (
               <div
@@ -325,13 +364,13 @@ export function CalendarPage() {
             </span>
           </div>
 
-          {(bookingsByDate[anchorDate] || []).length === 0 ? (
+          {getItemsForDate(anchorDate).length === 0 ? (
             <p className="py-12 text-center text-sm text-slate-400">
               Tidak ada jadwal booking pada {formatTanggalId(anchorDate)}.
             </p>
           ) : (
             <div className="space-y-3">
-              {(bookingsByDate[anchorDate] || []).map((b) => {
+              {getItemsForDate(anchorDate).map((b) => {
                 const openMin = timeToMinutes(settings.jam_buka || '07:00');
                 const closeMin = timeToMinutes(settings.jam_tutup || '21:00');
                 const totalSpan = Math.max(60, closeMin - openMin);
@@ -360,7 +399,13 @@ export function CalendarPage() {
                           {b.nama_pemesan} ({b.asal_instansi}) • {b.keperluan}
                         </p>
                       </div>
-                      <StatusBadge status={b.status} isOverdue={b.is_overdue} />
+                      {b.is_recurring ? (
+                        <span className="inline-flex items-center rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-800 dark:bg-violet-500/20 dark:text-violet-200">
+                          Jadwal Tetap Mingguan
+                        </span>
+                      ) : (
+                        <StatusBadge status={b.status} isOverdue={b.is_overdue} />
+                      )}
                     </div>
 
                     {/* Visual Bar Timeline */}
@@ -369,7 +414,9 @@ export function CalendarPage() {
                         <div
                           style={{ left: `${startPct}%`, width: `${mainPct}%` }}
                           className={`absolute bottom-0 top-0 flex items-center justify-center text-[10px] font-bold text-white ${
-                            b.is_overdue
+                            b.is_recurring
+                              ? 'bg-violet-600'
+                              : b.is_overdue
                               ? 'bg-amber-500 text-navy-950'
                               : b.status === 'berlangsung'
                               ? 'bg-emerald-600'

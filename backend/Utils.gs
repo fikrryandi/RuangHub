@@ -148,6 +148,7 @@ function clearAllRuangHubCache() {
     'public_data_v_' + ver,
     'rooms_all_v_' + ver,
     'settings_v_' + ver,
+    'recurring_all_v_' + ver,
   ]);
 }
 

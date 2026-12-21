@@ -74,6 +74,7 @@ function handleGetPublicData() {
     settings: settings,
     rooms: rooms,
     bookings: publicBookings,
+    recurring_schedules: getActiveRecurringSchedules(),
   };
 
   putCachedJson(cacheKey, payload, 120);

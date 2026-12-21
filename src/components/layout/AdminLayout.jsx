@@ -38,6 +38,7 @@ const PAGE_TITLES = {
   '/admin/kalender': 'Kalender Jadwal',
   '/admin/ruangan': 'Kelola Ruangan',
   '/admin/buat-booking': 'Buat Booking Manual',
+  '/admin/jadwal-tetap': 'Jadwal Tetap Mingguan',
   '/admin/kelola-admin': 'Kelola Akun Admin',
   '/admin/laporan': 'Statistik & Laporan',
   '/admin/log': 'Log Aktivitas Live',

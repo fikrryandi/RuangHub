@@ -159,8 +159,15 @@ export function generateTimeOptions(jamBuka = '07:00', jamTutup = '21:00', stepM
   return list;
 }
 
+export function getDayOfWeekWib(dateStr) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return -1;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 12, 0, 0)).getUTCDay();
+}
+
 /**
- * Cek konflik jadwal di sisi frontend (cerminan akurat dari logika backend).
+ * Cek konflik jadwal di sisi frontend (cerminan akurat dari logika backend,
+ * mencakup booking reguler, sesi berlangsung open-ended, dan Jadwal Tetap mingguan).
  */
 export function evaluateRoomConflict({
   roomId,
@@ -168,6 +175,7 @@ export function evaluateRoomConflict({
   jamMulai,
   jamSelesai,
   bookings = [],
+  recurringSchedules = [],
   settings = {},
   syncedNow = new Date(),
   excludeBookingId = null,
@@ -179,6 +187,34 @@ export function evaluateRoomConflict({
   const endMin = timeToMinutes(jamSelesai);
   const blockUntilMin = Math.min(endMin + toleransi, closeMin);
   const todayStr = getWibParts(syncedNow).dateStr;
+  const dayOfWeek = getDayOfWeekWib(tanggal);
+
+  // 1. Cek bentrok terhadap Jadwal Tetap aktif pada hari tersebut
+  for (const rec of recurringSchedules) {
+    if (rec.room_id !== roomId) continue;
+    if (String(rec.status || 'aktif').toLowerCase() !== 'aktif') continue;
+    if (Number(rec.hari) !== dayOfWeek) continue;
+
+    const recStart = timeToMinutes(rec.jam_mulai);
+    const recBlockEnd = Math.min(
+      timeToMinutes(rec.jam_blokir_sampai || rec.jam_selesai),
+      closeMin
+    );
+    if (startMin < recBlockEnd && blockUntilMin > recStart) {
+      return {
+        conflict: true,
+        type: 'recurring',
+        blockingBooking: {
+          jam_mulai: rec.jam_mulai,
+          jam_selesai: rec.jam_selesai,
+          jam_blokir_sampai: rec.jam_blokir_sampai || rec.jam_selesai,
+          judul_kegiatan: rec.judul_kegiatan,
+          asal_instansi: rec.asal_instansi,
+        },
+        reason: `Jadwal bentrok dengan Jadwal Tetap setiap hari ${DAYS_ID[dayOfWeek] || ''} pukul ${rec.jam_mulai}–${rec.jam_selesai} WIB (${rec.judul_kegiatan}${rec.asal_instansi ? ` • ${rec.asal_instansi}` : ''}, blokir s/d ${rec.jam_blokir_sampai || rec.jam_selesai} WIB).`,
+      };
+    }
+  }
 
   for (const b of bookings) {
     if (b.room_id !== roomId) continue;
@@ -236,6 +272,7 @@ export function findNearestAvailableSlots({
   tanggal,
   durationMin = 60,
   bookings = [],
+  recurringSchedules = [],
   settings = {},
   syncedNow = new Date(),
 }) {
@@ -257,6 +294,7 @@ export function findNearestAvailableSlots({
       jamMulai: minutesToTime(s),
       jamSelesai: minutesToTime(e),
       bookings,
+      recurringSchedules,
       settings,
       syncedNow,
     });
@@ -280,11 +318,13 @@ export function getRoomLiveStatus({
   jamMulai,
   jamSelesai,
   bookings = [],
+  recurringSchedules = [],
   settings = {},
   syncedNow = new Date(),
 }) {
   const nowParts = getWibParts(syncedNow);
   const todayStr = nowParts.dateStr;
+  const dayOfWeek = getDayOfWeekWib(tanggal);
 
   // 1. Cek apakah ada booking berlangsung (sedang digunakan & belum checkout)
   const ongoing = bookings.find(
@@ -305,7 +345,7 @@ export function getRoomLiveStatus({
     };
   }
 
-  // 2. Jika user memilih rentang tanggal & jam, cek konflik
+  // 2. Jika user memilih rentang tanggal & jam, cek konflik (termasuk Jadwal Tetap)
   if (tanggal && jamMulai && jamSelesai && timeToMinutes(jamSelesai) > timeToMinutes(jamMulai)) {
     const conflict = evaluateRoomConflict({
       roomId,
@@ -313,20 +353,40 @@ export function getRoomLiveStatus({
       jamMulai,
       jamSelesai,
       bookings,
+      recurringSchedules,
       settings,
       syncedNow,
     });
     if (conflict.conflict) {
       return {
         state: 'occupied',
-        label: 'Terisi',
-        sublabel: `Terisi ${conflict.blockingBooking.jam_mulai}–${conflict.blockingBooking.jam_selesai} WIB`,
+        label: conflict.type === 'recurring' ? 'Jadwal Tetap' : 'Terisi',
+        sublabel:
+          conflict.type === 'recurring'
+            ? `Jadwal Tetap ${conflict.blockingBooking.jam_mulai}–${conflict.blockingBooking.jam_selesai} WIB`
+            : `Terisi ${conflict.blockingBooking.jam_mulai}–${conflict.blockingBooking.jam_selesai} WIB`,
         booking: conflict.blockingBooking,
       };
     }
   } else if (tanggal === todayStr) {
-    // Cek apakah saat ini (now) sedang masuk dalam slot booking/toleransi hari ini
+    // Cek apakah saat ini (now) sedang masuk dalam slot booking/toleransi atau Jadwal Tetap hari ini
     const nowMin = nowParts.totalMinutes;
+    const currentRecurring = recurringSchedules.find((r) => {
+      if (r.room_id !== roomId || Number(r.hari) !== dayOfWeek) return false;
+      if (String(r.status || 'aktif').toLowerCase() !== 'aktif') return false;
+      const s = timeToMinutes(r.jam_mulai);
+      const bl = timeToMinutes(r.jam_blokir_sampai || r.jam_selesai);
+      return nowMin >= s && nowMin < bl;
+    });
+    if (currentRecurring) {
+      return {
+        state: 'occupied',
+        label: 'Jadwal Tetap',
+        sublabel: `Rutin ${currentRecurring.jam_mulai}–${currentRecurring.jam_selesai} WIB (${currentRecurring.judul_kegiatan})`,
+        booking: currentRecurring,
+      };
+    }
+
     const currentBlocking = bookings.find((b) => {
       if (b.room_id !== roomId || b.tanggal !== todayStr) return false;
       if (!BLOCKING_STATUSES.includes(b.status)) return false;

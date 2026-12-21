@@ -3,6 +3,7 @@ import { Clock, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { BLOCKING_STATUSES } from '../../config/constants';
 import {
   generateTimeOptions,
+  getDayOfWeekWib,
   getWibParts,
   minutesToTime,
   timeToMinutes,
@@ -12,6 +13,7 @@ import {
  * Kalender/Timeline ketersediaan slot live per 30 menit:
  * - Kosong (hijau lembut, dapat diklik untuk langsung mengisi jam booking)
  * - Terisi (abu-abu/merah, tidak dapat dipilih)
+ * - Jadwal Tetap Mingguan (ungu/violet, tidak dapat dipilih)
  * - Masa Toleransi (arsir amber bg-tolerance-hatch)
  * - Sedang Digunakan / Melewati Estimasi (amber, open-ended hingga checkout)
  */
@@ -19,6 +21,7 @@ export function AvailabilityTimeline({
   roomId,
   tanggal,
   bookings = [],
+  recurringSchedules = [],
   settings = {},
   syncedNow,
   onSelectSlot,
@@ -28,6 +31,18 @@ export function AvailabilityTimeline({
   const closeMin = timeToMinutes(jamTutup);
   const nowParts = getWibParts(syncedNow || new Date());
   const isToday = tanggal === nowParts.dateStr;
+  const dayOfWeek = getDayOfWeekWib(tanggal);
+
+  const dayRecurring = useMemo(
+    () =>
+      recurringSchedules.filter(
+        (r) =>
+          r.room_id === roomId &&
+          Number(r.hari) === dayOfWeek &&
+          String(r.status || 'aktif').toLowerCase() === 'aktif'
+      ),
+    [recurringSchedules, roomId, dayOfWeek]
+  );
 
   const roomBookings = useMemo(
     () =>
@@ -80,6 +95,39 @@ export function AvailabilityTimeline({
         }
       }
 
+      // Cek Jadwal Tetap mingguan pada hari ini
+      for (const rec of dayRecurring) {
+        const rStart = timeToMinutes(rec.jam_mulai);
+        const rEnd = timeToMinutes(rec.jam_selesai);
+        const rBlock = Math.min(timeToMinutes(rec.jam_blokir_sampai || rec.jam_selesai), closeMin);
+        if (sMin < rEnd && eMin > rStart) {
+          return {
+            startStr,
+            endStr,
+            state: 'recurring',
+            label: 'Jadwal Tetap',
+            booking: {
+              jam_mulai: rec.jam_mulai,
+              jam_selesai: rec.jam_selesai,
+              asal_instansi: rec.judul_kegiatan,
+            },
+          };
+        }
+        if (sMin < rBlock && eMin > rEnd) {
+          return {
+            startStr,
+            endStr,
+            state: 'tolerance',
+            label: 'Masa Toleransi',
+            booking: {
+              jam_mulai: rec.jam_mulai,
+              jam_selesai: rec.jam_selesai,
+              asal_instansi: rec.judul_kegiatan,
+            },
+          };
+        }
+      }
+
       // Cek pending / approved pada tanggal yang sama
       for (const b of roomBookings) {
         if (b.tanggal !== tanggal || b.status === 'berlangsung') continue;
@@ -113,13 +161,15 @@ export function AvailabilityTimeline({
 
       return { startStr, endStr, state: 'available', label: 'Tersedia', booking: null };
     });
-  }, [jamBuka, jamTutup, closeMin, tanggal, nowParts, isToday, ongoingBooking, roomBookings]);
+  }, [jamBuka, jamTutup, closeMin, tanggal, nowParts, isToday, ongoingBooking, roomBookings, dayRecurring]);
 
   const tileStyle = {
     available:
       'border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:border-emerald-400 hover:bg-emerald-100 cursor-pointer dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200 dark:hover:bg-emerald-500/20',
     occupied:
       'border-rose-200 bg-rose-50 text-rose-800 cursor-not-allowed dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200',
+    recurring:
+      'border-violet-300 bg-violet-100/90 text-violet-900 cursor-not-allowed dark:border-violet-500/40 dark:bg-violet-500/20 dark:text-violet-200',
     tolerance:
       'border-gold-300 bg-tolerance-hatch text-amber-900 cursor-not-allowed dark:border-gold-500/40 dark:text-gold-200',
     in_use:
@@ -157,6 +207,10 @@ export function AvailabilityTimeline({
         <span className="inline-flex items-center gap-1.5">
           <span className="h-3 w-3 rounded border border-rose-300 bg-rose-100 dark:bg-rose-500/30" />
           Terisi
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded border border-violet-300 bg-violet-100 dark:bg-violet-500/30" />
+          Jadwal Tetap
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-3 w-3 rounded border border-gold-400 bg-tolerance-hatch" />
@@ -197,13 +251,34 @@ export function AvailabilityTimeline({
         })}
       </div>
 
-      {/* Daftar Jadwal Terisi Hari Ini */}
-      {roomBookings.filter((b) => b.tanggal === tanggal).length > 0 ? (
+      {/* Daftar Jadwal Terisi & Jadwal Tetap Hari Ini */}
+      {roomBookings.filter((b) => b.tanggal === tanggal).length > 0 || dayRecurring.length > 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-navy-800 dark:bg-navy-900/50">
           <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Jadwal Terdaftar pada Tanggal Ini
           </h4>
           <ul className="mt-2.5 divide-y divide-slate-200/70 dark:divide-navy-800">
+            {dayRecurring
+              .slice()
+              .sort((a, b) => a.jam_mulai.localeCompare(b.jam_mulai))
+              .map((rec) => (
+                <li key={rec.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
+                  <div>
+                    <span className="tabular-nums font-bold text-violet-900 dark:text-violet-200">
+                      {rec.jam_mulai} – {rec.jam_selesai} WIB
+                    </span>
+                    <span className="ml-2 text-slate-500 dark:text-slate-400">
+                      (blokir s/d {rec.jam_blokir_sampai} WIB)
+                    </span>
+                    <p className="mt-0.5 text-slate-600 dark:text-slate-300">
+                      {rec.judul_kegiatan} • {rec.asal_instansi || 'Internal'}
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-bold text-violet-800 dark:bg-violet-500/20 dark:text-violet-200">
+                    Jadwal Tetap Mingguan
+                  </span>
+                </li>
+              ))}
             {roomBookings
               .filter((b) => b.tanggal === tanggal)
               .sort((a, b) => a.jam_mulai.localeCompare(b.jam_mulai))

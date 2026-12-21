@@ -12,6 +12,7 @@ import {
   BarChart3,
   ScrollText,
   Settings,
+  Repeat,
   X,
   PanelLeftClose,
   PanelLeftOpen,
@@ -84,6 +85,7 @@ export function Sidebar({
   ];
 
   const superAdminMenu = [
+    { to: '/admin/jadwal-tetap', label: 'Jadwal Tetap', icon: Repeat, iconColor: 'text-violet-400' },
     { to: '/admin/kelola-admin', label: 'Kelola Admin', icon: Users, iconColor: 'text-cyan-400' },
     { to: '/admin/laporan', label: 'Laporan', icon: BarChart3, iconColor: 'text-gold-400' },
     { to: '/admin/log', label: 'Log Aktivitas', icon: ScrollText, iconColor: 'text-indigo-400' },
