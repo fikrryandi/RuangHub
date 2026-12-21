@@ -58,19 +58,28 @@ export function ActiveRoomsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-extrabold text-navy-950 dark:text-white">
-            Monitoring Ruangan Sedang Dipakai (Live)
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            Seluruh ruangan berstatus berlangsung tetap terisi sampai pemesan atau admin menekan
-            Checkout.
-          </p>
-        </div>
-        <div className="inline-flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
-          <DoorOpen className="h-4 w-4" />
-          {activeBookings.length} Ruangan Aktif
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-emerald-900 via-teal-800 to-navy-950 p-5 text-white shadow-elevated sm:p-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-emerald-400/25 blur-3xl"
+        />
+        <div className="relative flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 px-3 py-1 text-[11px] font-bold text-emerald-200">
+              Monitoring Realtime
+            </span>
+            <h2 className="mt-1.5 text-xl font-extrabold text-white sm:text-2xl">
+              Ruangan Sedang Dipakai (Live)
+            </h2>
+            <p className="mt-0.5 text-xs text-emerald-100/85">
+              Seluruh ruangan berstatus berlangsung tetap terisi sampai pemesan atau admin menekan
+              Checkout.
+            </p>
+          </div>
+          <div className="inline-flex items-center gap-2 rounded-2xl border border-emerald-300/30 bg-white/15 px-4 py-2.5 text-xs font-extrabold text-white backdrop-blur-md">
+            <DoorOpen className="h-4 w-4 text-gold-300" />
+            {activeBookings.length} Ruangan Aktif
+          </div>
         </div>
       </div>
 

@@ -21,9 +21,10 @@ export function PublicLayout() {
     }`;
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 dark:bg-navy-950">
-      {/* Sticky Topbar */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-navy-800/90 dark:bg-navy-950/90">
+    <div className="flex min-h-screen flex-col bg-gradient-to-b from-slate-50 via-emerald-50/25 to-sky-50/35 dark:from-navy-950 dark:via-[#0d1c33] dark:to-navy-950">
+      {/* Sticky Topbar dengan aksen garis gradien */}
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 shadow-sm backdrop-blur-md dark:border-navy-800/90 dark:bg-navy-950/90">
+        <div className="h-1 w-full bg-gradient-to-r from-emerald-500 via-sky-500 to-gold-400" />
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 md:gap-6">
             <Link to="/" className="shrink-0 focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-xl">

@@ -199,23 +199,33 @@ export function RoomsManagePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-extrabold text-navy-950 dark:text-white">
-            Katalog &amp; Manajemen Ruangan
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Tambah, ubah detail fasilitas, unggah foto ke Google Drive, atau nonaktifkan ruangan.
-          </p>
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-violet-950 via-navy-900 to-emerald-900 p-5 text-white shadow-elevated sm:p-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-violet-400/25 blur-3xl"
+        />
+        <div className="relative flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-400/20 px-3 py-1 text-[11px] font-bold text-violet-200">
+              Katalog Ruangan &amp; Dokumentasi Drive
+            </span>
+            <h2 className="mt-1.5 text-xl font-extrabold text-white sm:text-2xl">
+              Katalog &amp; Manajemen Ruangan
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-200/85">
+              Tambah, ubah detail fasilitas, unggah foto dokumentasi ke Google Drive, atau
+              nonaktifkan ruangan.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-2.5 text-xs font-extrabold text-navy-950 shadow-lg shadow-emerald-500/25 transition hover:brightness-105"
+          >
+            <Plus className="h-4 w-4" />
+            Tambah Ruangan Baru
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
-        >
-          <Plus className="h-4 w-4" />
-          Tambah Ruangan Baru
-        </button>
       </div>
 
       {/* Status Otorisasi Folder Google Drive Dokumentasi */}

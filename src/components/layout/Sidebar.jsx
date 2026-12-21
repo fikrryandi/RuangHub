@@ -40,11 +40,18 @@ export function Sidebar({
   }, [mobileOpen, onCloseMobile]);
 
   const baseMenu = [
-    { to: '/admin', end: true, label: 'Dashboard', icon: LayoutDashboard },
+    {
+      to: '/admin',
+      end: true,
+      label: 'Dashboard',
+      icon: LayoutDashboard,
+      iconColor: 'text-emerald-400',
+    },
     {
       to: '/admin/bookings',
       label: 'Booking',
       icon: ClipboardList,
+      iconColor: 'text-amber-400',
       badge: pendingCount > 0 ? pendingCount : null,
       badgeVariant: 'amber',
     },
@@ -52,29 +59,45 @@ export function Sidebar({
       to: '/admin/sedang-dipakai',
       label: 'Ruangan Sedang Dipakai',
       icon: DoorOpen,
+      iconColor: 'text-teal-400',
       badge: activeRoomsCount > 0 ? activeRoomsCount : null,
       badgeVariant: overdueCount > 0 ? 'rose' : 'emerald',
     },
-    { to: '/admin/kalender', label: 'Kalender', icon: CalendarDays },
-    { to: '/admin/ruangan', label: 'Ruangan', icon: Building2 },
-    { to: '/admin/buat-booking', label: 'Buat Booking', icon: CalendarPlus },
+    {
+      to: '/admin/kalender',
+      label: 'Kalender',
+      icon: CalendarDays,
+      iconColor: 'text-sky-400',
+    },
+    {
+      to: '/admin/ruangan',
+      label: 'Ruangan',
+      icon: Building2,
+      iconColor: 'text-violet-400',
+    },
+    {
+      to: '/admin/buat-booking',
+      label: 'Buat Booking',
+      icon: CalendarPlus,
+      iconColor: 'text-pink-400',
+    },
   ];
 
   const superAdminMenu = [
-    { to: '/admin/kelola-admin', label: 'Kelola Admin', icon: Users },
-    { to: '/admin/laporan', label: 'Laporan', icon: BarChart3 },
-    { to: '/admin/log', label: 'Log Aktivitas', icon: ScrollText },
-    { to: '/admin/pengaturan', label: 'Pengaturan', icon: Settings },
+    { to: '/admin/kelola-admin', label: 'Kelola Admin', icon: Users, iconColor: 'text-cyan-400' },
+    { to: '/admin/laporan', label: 'Laporan', icon: BarChart3, iconColor: 'text-gold-400' },
+    { to: '/admin/log', label: 'Log Aktivitas', icon: ScrollText, iconColor: 'text-indigo-400' },
+    { to: '/admin/pengaturan', label: 'Pengaturan', icon: Settings, iconColor: 'text-emerald-400' },
   ];
 
   const renderNavItem = (item, isCompact = false, closeOnClick = false) => {
     const Icon = item.icon;
     const badgeColors =
       item.badgeVariant === 'rose'
-        ? 'bg-rose-500 text-white'
+        ? 'bg-rose-500 text-white shadow-sm shadow-rose-500/40'
         : item.badgeVariant === 'emerald'
-        ? 'bg-emerald-500 text-white'
-        : 'bg-amber-400 text-navy-950';
+        ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/40'
+        : 'bg-amber-400 text-navy-950 shadow-sm shadow-amber-400/40';
 
     return (
       <NavLink
@@ -88,45 +111,59 @@ export function Sidebar({
             isCompact ? 'justify-center px-2' : ''
           } ${
             isActive
-              ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/30'
-              : 'text-slate-300 hover:bg-white/5 hover:text-white'
+              ? 'bg-gradient-to-r from-emerald-500/25 via-teal-500/15 to-transparent text-white shadow-sm ring-1 ring-emerald-400/40'
+              : 'text-slate-300 hover:bg-white/10 hover:text-white'
           }`
         }
       >
-        <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-        {!isCompact && <span className="flex-1 truncate">{item.label}</span>}
+        {({ isActive }) => (
+          <>
+            {isActive && !isCompact && (
+              <span className="absolute bottom-2 left-0 top-2 w-1 rounded-r-full bg-gradient-to-b from-emerald-400 to-gold-400" />
+            )}
+            <Icon
+              className={`h-5 w-5 shrink-0 transition-transform group-hover:scale-105 ${
+                isActive ? 'text-emerald-300' : item.iconColor
+              }`}
+              aria-hidden="true"
+            />
+            {!isCompact && <span className="flex-1 truncate">{item.label}</span>}
 
-        {item.badge !== null && item.badge !== undefined && (
-          <span
-            className={`tabular-nums inline-flex items-center justify-center rounded-full px-1.5 text-[11px] font-bold leading-5 ${badgeColors} ${
-              isCompact ? 'absolute -right-1 -top-1 min-w-[18px] h-[18px] px-1 text-[10px]' : 'min-w-[22px]'
-            }`}
-          >
-            {item.badge > 99 ? '99+' : item.badge}
-          </span>
-        )}
+            {item.badge !== null && item.badge !== undefined && (
+              <span
+                className={`tabular-nums inline-flex items-center justify-center rounded-full px-1.5 text-[11px] font-bold leading-5 ${badgeColors} ${
+                  isCompact
+                    ? 'absolute -right-1 -top-1 h-[18px] min-w-[18px] px-1 text-[10px]'
+                    : 'min-w-[22px]'
+                }`}
+              >
+                {item.badge > 99 ? '99+' : item.badge}
+              </span>
+            )}
 
-        {/* Tooltip saat sidebar diciutkan ke mode ikon */}
-        {isCompact && (
-          <span className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-lg bg-navy-900 px-2.5 py-1.5 text-xs font-semibold text-white opacity-0 shadow-elevated ring-1 ring-white/10 transition-opacity group-hover:opacity-100">
-            {item.label}
-          </span>
+            {/* Tooltip saat sidebar diciutkan ke mode ikon */}
+            {isCompact && (
+              <span className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-lg bg-navy-900 px-2.5 py-1.5 text-xs font-semibold text-white opacity-0 shadow-elevated ring-1 ring-emerald-400/30 transition-opacity group-hover:opacity-100">
+                {item.label}
+              </span>
+            )}
+          </>
         )}
       </NavLink>
     );
   };
 
   const renderContent = (isCompact, isMobile) => (
-    <div className="flex h-full flex-col bg-navy-950 text-white">
+    <div className="flex h-full w-full flex-col bg-gradient-to-b from-navy-950 via-[#102442] to-[#081326] text-white">
       {/* Header sidebar */}
       <div
-        className={`flex h-16 items-center border-b border-white/10 px-4 ${
+        className={`flex h-16 shrink-0 items-center border-b border-white/10 px-4 ${
           isCompact ? 'justify-center' : 'justify-between'
         }`}
       >
         {isCompact ? (
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-navy-900 ring-1 ring-gold-400/40">
-            <span className="text-sm font-black text-emerald-400">RH</span>
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/20 to-gold-500/20 ring-1 ring-gold-400/50">
+            <span className="text-sm font-black text-emerald-300">RH</span>
           </div>
         ) : (
           <div className="[&_span]:!text-white">
@@ -146,10 +183,13 @@ export function Sidebar({
       </div>
 
       {/* Daftar Menu */}
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4" aria-label="Navigasi panel admin">
+      <nav
+        className="flex-1 space-y-5 overflow-y-auto px-3 py-4"
+        aria-label="Navigasi panel admin"
+      >
         <div className="space-y-1">
           {!isCompact && (
-            <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+            <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-emerald-400/80">
               Operasional
             </p>
           )}
@@ -159,7 +199,7 @@ export function Sidebar({
         {isSuperAdmin && (
           <div className="space-y-1 border-t border-white/10 pt-4">
             {!isCompact && (
-              <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-gold-400/90">
+              <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-gold-400">
                 Super Admin
               </p>
             )}
@@ -170,20 +210,20 @@ export function Sidebar({
 
       {/* Footer Sidebar: tombol ciutkan ikon di desktop */}
       {!isMobile && (
-        <div className="border-t border-white/10 p-3">
+        <div className="shrink-0 border-t border-white/10 bg-navy-950/60 p-3">
           <button
             type="button"
             onClick={onToggleCompact}
             aria-label={isCompact ? 'Perluas label sidebar' : 'Ciutkan sidebar ke ikon'}
-            className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-400 transition hover:bg-white/5 hover:text-white ${
+            className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white ${
               isCompact ? 'justify-center px-0' : ''
             }`}
           >
             {isCompact ? (
-              <PanelLeftOpen className="h-4 w-4" />
+              <PanelLeftOpen className="h-4 w-4 text-emerald-400" />
             ) : (
               <>
-                <PanelLeftClose className="h-4 w-4" />
+                <PanelLeftClose className="h-4 w-4 text-emerald-400" />
                 <span>Ciutkan ke Ikon</span>
               </>
             )}
@@ -195,14 +235,18 @@ export function Sidebar({
 
   return (
     <>
-      {/* Desktop Sidebar (animasi halus collapse / hide total / icon rail) */}
+      {/* Desktop Sidebar: sticky top-0 h-screen langsung pada <aside> agar selalu penuh setinggi layar tanpa celah putih saat scroll */}
       <aside
         aria-label="Sidebar Admin"
-        className={`hidden lg:block shrink-0 overflow-hidden border-r border-navy-800/80 transition-all duration-300 ease-in-out ${
-          !desktopOpen ? 'w-0 border-r-0' : compactMode ? 'w-20' : 'w-64'
+        className={`sticky top-0 hidden h-screen shrink-0 transition-all duration-300 ease-in-out lg:block ${
+          !desktopOpen
+            ? 'w-0 overflow-hidden border-r-0'
+            : compactMode
+            ? 'w-20 border-r border-navy-800/80'
+            : 'w-64 overflow-hidden border-r border-navy-800/80'
         }`}
       >
-        <div className={`h-screen sticky top-0 ${compactMode ? 'w-20' : 'w-64'}`}>
+        <div className={`h-full ${compactMode ? 'w-20' : 'w-64'}`}>
           {renderContent(compactMode, false)}
         </div>
       </aside>
@@ -210,7 +254,12 @@ export function Sidebar({
       {/* Mobile & Tablet Drawer */}
       <AnimatePresence>
         {mobileOpen && (
-          <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Menu Sidebar">
+          <div
+            className="fixed inset-0 z-50 flex lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu Sidebar"
+          >
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}

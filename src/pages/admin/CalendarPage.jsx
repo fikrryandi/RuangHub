@@ -109,21 +109,21 @@ export function CalendarPage() {
 
   return (
     <div className="space-y-5">
-      {/* Toolbar Kalender */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/90 bg-white p-4 shadow-soft dark:border-navy-800 dark:bg-navy-900">
-        <div className="flex items-center gap-2">
+      {/* Toolbar Kalender Berwarna */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-gradient-to-r from-navy-950 via-sky-950 to-teal-900 p-4 text-white shadow-elevated sm:p-5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => navigatePeriod(-1)}
             aria-label="Periode sebelumnya"
-            className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-navy-700 dark:text-slate-200 dark:hover:bg-navy-800"
+            className="rounded-xl border border-white/20 bg-white/10 p-2 text-white transition hover:bg-white/20"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
           <button
             type="button"
             onClick={() => setAnchorDate(todayStr)}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-navy-700 dark:text-slate-200 dark:hover:bg-navy-800"
+            className="rounded-xl border border-emerald-400/40 bg-emerald-500/20 px-3 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/30"
           >
             Hari Ini
           </button>
@@ -131,12 +131,12 @@ export function CalendarPage() {
             type="button"
             onClick={() => navigatePeriod(1)}
             aria-label="Periode berikutnya"
-            className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-navy-700 dark:text-slate-200 dark:hover:bg-navy-800"
+            className="rounded-xl border border-white/20 bg-white/10 p-2 text-white transition hover:bg-white/20"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
-          <h2 className="ml-2 flex items-center gap-2 text-sm font-extrabold text-navy-950 dark:text-white sm:text-base">
-            <CalendarIcon className="h-4 w-4 text-emerald-500" />
+          <h2 className="ml-2 flex items-center gap-2 text-sm font-extrabold text-white sm:text-base">
+            <CalendarIcon className="h-4 w-4 text-gold-300" />
             {periodLabel}
           </h2>
         </div>
@@ -145,7 +145,7 @@ export function CalendarPage() {
           <select
             value={roomFilter}
             onChange={(e) => setRoomFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-navy-700 dark:bg-navy-950 dark:text-slate-200"
+            className="rounded-xl border border-white/20 bg-navy-900/80 px-3 py-2 text-xs font-semibold text-white"
           >
             <option value="">Semua Ruangan</option>
             {rooms.map((r) => (
@@ -155,7 +155,7 @@ export function CalendarPage() {
             ))}
           </select>
 
-          <div className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-navy-950">
+          <div className="inline-flex rounded-xl bg-white/10 p-1 backdrop-blur-md">
             {[
               { id: 'month', label: 'Bulan' },
               { id: 'week', label: 'Minggu' },
@@ -167,8 +167,8 @@ export function CalendarPage() {
                 onClick={() => setView(tab.id)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                   view === tab.id
-                    ? 'bg-white text-navy-950 shadow-sm dark:bg-navy-800 dark:text-white'
-                    : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                    ? 'bg-emerald-400 text-navy-950 shadow-sm'
+                    : 'text-slate-200 hover:text-white'
                 }`}
               >
                 {tab.label}
@@ -180,10 +180,10 @@ export function CalendarPage() {
 
       {/* TAMPILAN BULAN */}
       {view === 'month' && (
-        <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-soft dark:border-navy-800 dark:bg-navy-900">
-          <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-center text-[11px] font-bold uppercase text-slate-500 dark:border-navy-800 dark:bg-navy-950/60 dark:text-slate-400">
+        <div className="overflow-hidden rounded-3xl border border-sky-200/70 bg-white shadow-soft dark:border-navy-800 dark:bg-navy-900">
+          <div className="grid grid-cols-7 bg-gradient-to-r from-navy-950 via-navy-900 to-sky-950 text-center text-[11px] font-bold uppercase text-sky-100">
             {['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map((d) => (
-              <div key={d} className="py-2.5">
+              <div key={d} className="py-3">
                 {d}
               </div>
             ))}

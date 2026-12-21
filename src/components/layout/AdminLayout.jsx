@@ -201,7 +201,7 @@ export function AdminLayout() {
   const totalNotifCount = (stats.pending || 0) + (stats.overdue_rooms || 0) + (stats.no_show_action || 0);
 
   return (
-    <div className="flex min-h-screen bg-slate-50 dark:bg-navy-950">
+    <div className="flex min-h-screen items-stretch bg-gradient-to-br from-slate-50 via-sky-50/40 to-emerald-50/40 dark:from-navy-950 dark:via-[#0d1d35] dark:to-navy-950">
       <Sidebar
         isSuperAdmin={isSuperAdmin}
         desktopOpen={desktopOpen}
@@ -216,8 +216,9 @@ export function AdminLayout() {
       />
 
       <div className="flex min-w-0 flex-1 flex-col transition-all duration-300">
-        {/* Sticky Admin Topbar */}
-        <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-md dark:border-navy-800 dark:bg-navy-950/95">
+        {/* Sticky Admin Topbar dengan aksen garis gradien */}
+        <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 shadow-sm backdrop-blur-md dark:border-navy-800 dark:bg-navy-950/90">
+          <div className="h-1 w-full bg-gradient-to-r from-emerald-500 via-sky-500 to-gold-400" />
           <div className="flex h-16 items-center justify-between gap-2 px-3 sm:px-5 lg:px-6">
             {/* Kiri: Tombol Hamburger + Judul Halaman Aktif */}
             <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">

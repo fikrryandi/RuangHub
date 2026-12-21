@@ -458,36 +458,50 @@ export function HomePage() {
                 step: '01',
                 title: 'Pilih Ruangan & Pesan Cepat',
                 desc: 'Isi nama, instansi, keperluan, dan estimasi waktu tanpa perlu login. Dapatkan Kode Booking & PIN Checkout rahasia.',
+                cardStyle:
+                  'border-emerald-200/80 bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/60 dark:border-emerald-500/30 dark:from-emerald-500/15 dark:via-navy-900 dark:to-teal-500/10',
+                iconStyle: 'bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-md shadow-emerald-500/25',
+                stepColor: 'text-emerald-700 dark:text-emerald-300',
               },
               {
                 icon: ShieldCheck,
                 step: '02',
                 title: 'Check-in Saat Acara Dimulai',
                 desc: 'Setelah disetujui admin, buka halaman Cek Status (mulai 15 menit sebelum jadwal) lalu tekan Check-in menggunakan Kode & PIN.',
+                cardStyle:
+                  'border-sky-200/80 bg-gradient-to-br from-sky-50/90 via-white to-indigo-50/60 dark:border-sky-500/30 dark:from-sky-500/15 dark:via-navy-900 dark:to-indigo-500/10',
+                iconStyle: 'bg-gradient-to-br from-sky-500 to-indigo-500 text-white shadow-md shadow-sky-500/25',
+                stepColor: 'text-sky-700 dark:text-sky-300',
               },
               {
                 icon: DoorOpen,
                 step: '03',
                 title: 'Checkout Setelah Selesai',
                 desc: 'Tekan tombol Checkout saat selesai menggunakan ruangan. Ruangan langsung berubah menjadi Tersedia untuk pemesan berikutnya.',
+                cardStyle:
+                  'border-amber-200/80 bg-gradient-to-br from-amber-50/90 via-white to-orange-50/60 dark:border-amber-500/30 dark:from-amber-500/15 dark:via-navy-900 dark:to-orange-500/10',
+                iconStyle: 'bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-md shadow-amber-500/25',
+                stepColor: 'text-amber-700 dark:text-gold-300',
               },
             ].map((item) => {
               const Icon = item.icon;
               return (
                 <div
                   key={item.step}
-                  className="relative rounded-2xl border border-slate-100 bg-slate-50/70 p-5 dark:border-navy-800 dark:bg-navy-950/60"
+                  className={`relative rounded-2xl border p-5 shadow-soft transition hover:-translate-y-0.5 ${item.cardStyle}`}
                 >
-                  <span className="font-mono text-xs font-bold text-gold-600 dark:text-gold-400">
+                  <span className={`font-mono text-xs font-extrabold ${item.stepColor}`}>
                     LANGKAH {item.step}
                   </span>
-                  <div className="mt-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+                  <div
+                    className={`mt-3 flex h-11 w-11 items-center justify-center rounded-2xl ${item.iconStyle}`}
+                  >
                     <Icon className="h-5 w-5" />
                   </div>
-                  <h3 className="mt-3 text-base font-bold text-navy-950 dark:text-white">
+                  <h3 className="mt-3 text-base font-extrabold text-navy-950 dark:text-white">
                     {item.title}
                   </h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                     {item.desc}
                   </p>
                 </div>

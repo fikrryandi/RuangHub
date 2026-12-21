@@ -43,11 +43,12 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 dark:bg-navy-950">
+    <div className="flex min-h-screen flex-col bg-gradient-to-br from-navy-950 via-[#102442] to-emerald-950">
       {/* Sticky Header di Login juga menampilkan RealtimeClock & LiveIndicator */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-navy-800 dark:bg-navy-950/90">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-navy-950/80 backdrop-blur-md">
+        <div className="h-1 w-full bg-gradient-to-r from-emerald-400 via-sky-400 to-gold-400" />
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
-          <Link to="/">
+          <Link to="/" className="[&_span]:!text-white">
             <Logo size="sm" />
           </Link>
           <div className="flex items-center gap-2">

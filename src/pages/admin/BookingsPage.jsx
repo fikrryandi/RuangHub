@@ -231,8 +231,35 @@ export function BookingsPage() {
 
   return (
     <div className="space-y-5">
+      {/* Header Banner Berwarna */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-navy-950 via-[#183563] to-amber-900/90 p-5 text-white shadow-elevated sm:p-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-amber-400/20 blur-3xl"
+        />
+        <div className="relative flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1 text-[11px] font-bold text-amber-200">
+              Manajemen Booking Live
+            </span>
+            <h2 className="mt-1.5 text-xl font-extrabold text-white sm:text-2xl">
+              Daftar &amp; Persetujuan Booking Ruangan
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-200/85">
+              Setujui, tolak, check-in, checkout paksa, atau perpanjang estimasi waktu secara
+              realtime.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="tabular-nums rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold backdrop-blur-md">
+              Total: {filtered.length} Booking
+            </span>
+          </div>
+        </div>
+      </div>
+
       {/* Filter Bar */}
-      <div className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-soft dark:border-navy-800 dark:bg-navy-900">
+      <div className="rounded-3xl border border-sky-200/70 bg-white/95 p-4 shadow-soft dark:border-navy-800 dark:bg-navy-900">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="relative lg:col-span-2">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -300,7 +327,7 @@ export function BookingsPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200/80 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-navy-800 dark:bg-navy-950/60 dark:text-slate-400">
+              <tr className="bg-gradient-to-r from-navy-950 via-navy-900 to-navy-800 text-[11px] font-bold uppercase tracking-wider text-slate-100">
                 <th className="px-4 py-3.5">Pemesan &amp; Instansi</th>
                 <th className="px-4 py-3.5">Keperluan</th>
                 <th className="px-4 py-3.5">Ruangan</th>

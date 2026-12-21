@@ -58,14 +58,19 @@ export function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h2 className="flex items-center gap-2 text-xl font-extrabold text-navy-950 dark:text-white">
-          <Settings className="h-5 w-5 text-emerald-500" />
-          Pengaturan Umum RuangHub
-        </h2>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          Perubahan pengaturan langsung tersinkron ke semua pengguna melalui sistem live.
-        </p>
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-navy-950 via-emerald-950 to-teal-900 p-5 text-white shadow-elevated sm:p-6">
+        <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-gold-400/20 blur-3xl" />
+        <div className="relative">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 px-3 py-1 text-[11px] font-bold text-emerald-200">
+            <Settings className="h-3.5 w-3.5" /> Konfigurasi Sistem
+          </span>
+          <h2 className="mt-1.5 text-xl font-extrabold text-white sm:text-2xl">
+            Pengaturan Umum RuangHub
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-200/85">
+            Perubahan pengaturan langsung tersinkron ke seluruh pengguna melalui sistem live.
+          </p>
+        </div>
       </div>
 
       <form

@@ -102,33 +102,39 @@ export function AdminsManagePage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-extrabold text-navy-950 dark:text-white">
-            Kelola Akun Admin &amp; Super Admin
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Seluruh password disimpan dengan hash SHA-256 + salt acak.
-          </p>
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-navy-950 via-cyan-950 to-indigo-900 p-5 text-white shadow-elevated sm:p-6">
+        <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-cyan-400/20 blur-3xl" />
+        <div className="relative flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-400/20 px-3 py-1 text-[11px] font-bold text-cyan-200">
+              Manajemen Akses Super Admin
+            </span>
+            <h2 className="mt-1.5 text-xl font-extrabold text-white sm:text-2xl">
+              Kelola Akun Admin &amp; Super Admin
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-200/85">
+              Seluruh password dienkripsi dengan hash SHA-256 + salt acak.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setForm(EMPTY_USER);
+              setModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-2.5 text-xs font-extrabold text-navy-950 shadow-lg shadow-emerald-500/25 transition hover:brightness-105"
+          >
+            <UserPlus className="h-4 w-4" />
+            Tambah Akun Admin
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setForm(EMPTY_USER);
-            setModalOpen(true);
-          }}
-          className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
-        >
-          <UserPlus className="h-4 w-4" />
-          Tambah Akun Admin
-        </button>
       </div>
 
       <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-soft dark:border-navy-800 dark:bg-navy-900">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-500 dark:border-navy-800 dark:bg-navy-950/60 dark:text-slate-400">
+              <tr className="bg-gradient-to-r from-navy-950 via-navy-900 to-cyan-950 text-[11px] font-bold uppercase text-cyan-100">
                 <th className="px-4 py-3.5">Nama</th>
                 <th className="px-4 py-3.5">Username</th>
                 <th className="px-4 py-3.5">Role</th>

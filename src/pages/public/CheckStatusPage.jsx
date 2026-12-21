@@ -128,19 +128,29 @@ export function CheckStatusPage() {
   const bookings = statusQuery.data?.bookings || [];
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
-      {/* Header Halaman */}
-      <div className="text-center">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
-          Status Live Otomatis • Tanpa Reload
-        </span>
-        <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-navy-950 dark:text-white sm:text-4xl">
-          Cek Status Booking &amp; Check-in / Checkout
-        </h1>
-        <p className="mx-auto mt-2 max-w-xl text-sm text-slate-600 dark:text-slate-400">
-          Pantau persetujuan booking Anda secara realtime, lakukan check-in saat acara dimulai, dan
-          wajib lakukan checkout setelah selesai menggunakan ruangan.
-        </p>
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
+      {/* Header Banner Berwarna */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-navy-950 via-[#153159] to-emerald-900 p-6 text-center text-white shadow-elevated sm:p-9">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-400/25 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-12 -left-12 h-44 w-44 rounded-full bg-gold-400/20 blur-3xl"
+        />
+        <div className="relative">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3.5 py-1 text-xs font-bold text-emerald-200">
+            Status Live Otomatis • Tanpa Reload
+          </span>
+          <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
+            Cek Status Booking &amp; Check-in / Checkout
+          </h1>
+          <p className="mx-auto mt-2 max-w-xl text-sm text-slate-200/90">
+            Pantau persetujuan booking Anda secara realtime, lakukan check-in saat acara dimulai,
+            dan wajib lakukan checkout setelah selesai menggunakan ruangan.
+          </p>
+        </div>
       </div>
 
       {/* Form Pencarian */}
