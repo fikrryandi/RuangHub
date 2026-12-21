@@ -168,10 +168,16 @@ export function LiveDataProvider({ children }) {
       } catch {
         if (!mountedRef.current) return;
         failCountRef.current += 1;
-        setLiveStatus('disconnected');
-        // Exponential backoff: 3s, 6s, 12s, 24s, maks 30s
-        const backoffMs = Math.min(30000, 3000 * Math.pow(2, failCountRef.current - 1));
-        scheduleNext(backoffMs);
+        // Toleransi 1 kali gangguan jaringan sesaat agar tidak langsung berkedip merah "Terputus"
+        if (failCountRef.current === 1 && navigator.onLine) {
+          setLiveStatus('syncing');
+          scheduleNext(1500);
+        } else {
+          setLiveStatus('disconnected');
+          // Auto-reconnect cepat dengan exponential backoff ringan (2s, 4s, 6s, maks 10s)
+          const backoffMs = Math.min(10000, 2000 * failCountRef.current);
+          scheduleNext(backoffMs);
+        }
       } finally {
         inFlightRef.current = false;
       }

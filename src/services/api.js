@@ -1,11 +1,9 @@
 /**
  * Layanan REST API RuangHub untuk berkomunikasi dengan Google Apps Script Web App.
- * - Menggunakan credentials: 'omit' agar browser HP (yang login banyak akun Google)
- *   tidak tersangkut redirect account-chooser saat memanggil script.google.com.
- * - Menggunakan AbortController timeout agar jaringan HP yang lambat tidak pernah
- *   membuat indikator Menyinkronkan macet selamanya.
- * - Menggunakan POST dengan Content-Type: text/plain;charset=utf-8 agar tidak memicu
- *   CORS preflight OPTIONS yang tidak didukung Google Apps Script.
+ * - Pada produksi (Vercel), seluruh request berjalan lewat same-origin proxy `/api/proxy`
+ *   sehingga 100% bebas masalah CORS, preflight OPTIONS, maupun redirect multi-akun Google di HP.
+ * - Secara otomatis memiliki fallback langsung ke URL Apps Script (tanpa header/opsi yang memicu
+ *   preflight CORS) saat dijalankan secara lokal (npm run dev / vite preview).
  */
 
 const DEFAULT_API_URL =
@@ -15,15 +13,24 @@ const RAW_ENV_URL = String(import.meta.env.VITE_API_URL || '')
   .trim()
   .replace(/^["']|["']$/g, '');
 
-const API_URL =
-  RAW_ENV_URL && RAW_ENV_URL.startsWith('http') && !RAW_ENV_URL.includes('GANTI_DENGAN_DEPLOYMENT_ID')
+const DIRECT_API_URL =
+  RAW_ENV_URL &&
+  RAW_ENV_URL.startsWith('http') &&
+  !RAW_ENV_URL.includes('GANTI_DENGAN_DEPLOYMENT_ID')
     ? RAW_ENV_URL
     : DEFAULT_API_URL;
 
 const TOKEN_KEY = 'ruanghub_session_token';
 
+// Gunakan same-origin proxy Vercel pada build produksi
+let useSameOriginProxy = Boolean(import.meta.env.PROD);
+
 export function isApiConfigured() {
-  return Boolean(API_URL && API_URL.startsWith('http') && !API_URL.includes('GANTI_DENGAN_DEPLOYMENT_ID'));
+  return Boolean(
+    DIRECT_API_URL &&
+      DIRECT_API_URL.startsWith('http') &&
+      !DIRECT_API_URL.includes('GANTI_DENGAN_DEPLOYMENT_ID')
+  );
 }
 
 export function getStoredToken() {
@@ -61,15 +68,14 @@ class ApiError extends Error {
   }
 }
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 18000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
+    // PENTING: Jangan tambahkan cache:'no-store' karena browser mengirim header Cache-Control
+    // yang memicu CORS preflight OPTIONS pada fallback langsung ke script.google.com.
     const res = await fetch(url, {
       ...options,
-      mode: 'cors',
-      credentials: 'omit',
-      cache: 'no-store',
       redirect: 'follow',
       signal: controller.signal,
     });
@@ -97,7 +103,21 @@ async function parseJsonSafe(res) {
   }
 }
 
-async function requestGet(action, params = {}, timeoutMs = 15000) {
+function buildGetUrl(baseStr, action, params) {
+  const isRelative = baseStr.startsWith('/');
+  const url = isRelative ? new URL(baseStr, window.location.origin) : new URL(baseStr);
+  url.searchParams.set('action', action);
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') {
+      url.searchParams.set(k, String(v));
+    }
+  });
+  // Cache-buster aman (query param, tidak memicu CORS preflight)
+  url.searchParams.set('_t', String(Date.now()));
+  return url.toString();
+}
+
+async function requestGet(action, params = {}, timeoutMs = 16000) {
   if (!isApiConfigured()) {
     throw new ApiError(
       'VITE_API_URL belum dikonfigurasi. Atur URL Web App Google Apps Script di file .env terlebih dahulu.',
@@ -105,16 +125,29 @@ async function requestGet(action, params = {}, timeoutMs = 15000) {
     );
   }
 
-  const url = new URL(API_URL);
-  url.searchParams.set('action', action);
-  Object.entries(params).forEach(([k, v]) => {
-    if (v !== undefined && v !== null && v !== '') {
-      url.searchParams.set(k, String(v));
+  let res;
+  if (useSameOriginProxy) {
+    try {
+      const proxyUrl = buildGetUrl('/api/proxy', action, params);
+      res = await fetchWithTimeout(proxyUrl, { method: 'GET' }, timeoutMs);
+      if (res.status === 404) {
+        // Environment tidak memiliki Vercel Function (mis. vite preview), beralih ke direct URL
+        useSameOriginProxy = false;
+        res = null;
+      }
+    } catch (proxyErr) {
+      // Coba direct URL sebagai cadangan jika proxy tidak dapat dijangkau
+      res = null;
+      if (proxyErr?.code === 'TIMEOUT') {
+        throw proxyErr;
+      }
     }
-  });
-  url.searchParams.set('_t', String(Date.now()));
+  }
 
-  const res = await fetchWithTimeout(url.toString(), { method: 'GET' }, timeoutMs);
+  if (!res) {
+    const directUrl = buildGetUrl(DIRECT_API_URL, action, params);
+    res = await fetchWithTimeout(directUrl, { method: 'GET' }, timeoutMs);
+  }
 
   if (!res.ok) {
     throw new ApiError(`Server merespons dengan status HTTP ${res.status}`);
@@ -130,7 +163,7 @@ async function requestGet(action, params = {}, timeoutMs = 15000) {
   return data;
 }
 
-async function requestPost(action, payload = {}, withAuth = false, timeoutMs = 20000) {
+async function requestPost(action, payload = {}, withAuth = false, timeoutMs = 22000) {
   if (!isApiConfigured()) {
     throw new ApiError(
       'VITE_API_URL belum dikonfigurasi. Atur URL Web App Google Apps Script di file .env terlebih dahulu.',
@@ -142,18 +175,45 @@ async function requestPost(action, payload = {}, withAuth = false, timeoutMs = 2
   if (withAuth) {
     body.token = getStoredToken();
   }
+  const serialized = JSON.stringify(body);
+  // Vercel Function memiliki batas payload 4.5 MB; untuk upload foto > 3 MB gunakan direct Apps Script
+  const shouldUseProxy = useSameOriginProxy && serialized.length < 3 * 1024 * 1024;
 
-  const res = await fetchWithTimeout(
-    API_URL,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'text/plain;charset=utf-8',
+  let res;
+  if (shouldUseProxy) {
+    try {
+      res = await fetchWithTimeout(
+        '/api/proxy',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: serialized,
+        },
+        timeoutMs
+      );
+      if (res.status === 404) {
+        useSameOriginProxy = false;
+        res = null;
+      }
+    } catch (proxyErr) {
+      res = null;
+      if (proxyErr?.code === 'TIMEOUT') {
+        throw proxyErr;
+      }
+    }
+  }
+
+  if (!res) {
+    res = await fetchWithTimeout(
+      DIRECT_API_URL,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: serialized,
       },
-      body: JSON.stringify(body),
-    },
-    timeoutMs
-  );
+      timeoutMs
+    );
+  }
 
   if (!res.ok) {
     throw new ApiError(`Server merespons dengan status HTTP ${res.status}`);
@@ -171,9 +231,9 @@ async function requestPost(action, payload = {}, withAuth = false, timeoutMs = 2
 
 export const api = {
   // --- Live Versioning & Publik ---
-  getVersion: () => requestGet('getVersion', {}, 12000),
-  getChanges: (since) => requestGet('getChanges', { since }, 15000),
-  getPublicData: () => requestGet('getPublicData', {}, 18000),
+  getVersion: () => requestGet('getVersion', {}, 15000),
+  getChanges: (since) => requestGet('getChanges', { since }, 18000),
+  getPublicData: () => requestGet('getPublicData', {}, 20000),
   getRooms: (includeInactive = false) =>
     requestGet('getRooms', includeInactive ? { token: getStoredToken() } : {}),
   getAvailability: (roomId, tanggal) =>
