@@ -4,7 +4,18 @@
  * CORS preflight OPTIONS yang tidak didukung Google Apps Script.
  */
 
-const API_URL = (import.meta.env.VITE_API_URL || '').trim();
+const DEFAULT_API_URL =
+  'https://script.google.com/macros/s/AKfycbwuFl8YQNve2agpZ3AcLkonui2OI3Ca4VWgsmF81fSben1qdlnVWe3ibvt5hs2_6zvbzg/exec';
+
+const RAW_ENV_URL = String(import.meta.env.VITE_API_URL || '')
+  .trim()
+  .replace(/^["']|["']$/g, '');
+
+const API_URL =
+  RAW_ENV_URL && RAW_ENV_URL.startsWith('http') && !RAW_ENV_URL.includes('GANTI_DENGAN_DEPLOYMENT_ID')
+    ? RAW_ENV_URL
+    : DEFAULT_API_URL;
+
 const TOKEN_KEY = 'ruanghub_session_token';
 
 export function isApiConfigured() {
