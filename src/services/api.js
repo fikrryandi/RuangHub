@@ -1,7 +1,11 @@
 /**
  * Layanan REST API RuangHub untuk berkomunikasi dengan Google Apps Script Web App.
- * Menggunakan POST dengan Content-Type: text/plain;charset=utf-8 agar tidak memicu
- * CORS preflight OPTIONS yang tidak didukung Google Apps Script.
+ * - Menggunakan credentials: 'omit' agar browser HP (yang login banyak akun Google)
+ *   tidak tersangkut redirect account-chooser saat memanggil script.google.com.
+ * - Menggunakan AbortController timeout agar jaringan HP yang lambat tidak pernah
+ *   membuat indikator Menyinkronkan macet selamanya.
+ * - Menggunakan POST dengan Content-Type: text/plain;charset=utf-8 agar tidak memicu
+ *   CORS preflight OPTIONS yang tidak didukung Google Apps Script.
  */
 
 const DEFAULT_API_URL =
@@ -57,7 +61,43 @@ class ApiError extends Error {
   }
 }
 
-async function requestGet(action, params = {}) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      ...options,
+      mode: 'cors',
+      credentials: 'omit',
+      cache: 'no-store',
+      redirect: 'follow',
+      signal: controller.signal,
+    });
+    return res;
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new ApiError('Koneksi ke server melebihi batas waktu. Mencoba menyambung kembali...', {
+        code: 'TIMEOUT',
+      });
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function parseJsonSafe(res) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new ApiError('Respons server tidak valid. Mencoba menyambung kembali...', {
+      code: 'INVALID_JSON',
+    });
+  }
+}
+
+async function requestGet(action, params = {}, timeoutMs = 15000) {
   if (!isApiConfigured()) {
     throw new ApiError(
       'VITE_API_URL belum dikonfigurasi. Atur URL Web App Google Apps Script di file .env terlebih dahulu.',
@@ -72,19 +112,15 @@ async function requestGet(action, params = {}) {
       url.searchParams.set(k, String(v));
     }
   });
-  // Cache-buster ringan agar browser tidak menyajikan cache lokal usang
   url.searchParams.set('_t', String(Date.now()));
 
-  const res = await fetch(url.toString(), {
-    method: 'GET',
-    redirect: 'follow',
-  });
+  const res = await fetchWithTimeout(url.toString(), { method: 'GET' }, timeoutMs);
 
   if (!res.ok) {
     throw new ApiError(`Server merespons dengan status HTTP ${res.status}`);
   }
 
-  const data = await res.json();
+  const data = await parseJsonSafe(res);
   if (!data.ok) {
     if (data.code === 'UNAUTHORIZED' || String(data.error || '').startsWith('UNAUTHORIZED')) {
       if (unauthorizedHandler) unauthorizedHandler();
@@ -94,7 +130,7 @@ async function requestGet(action, params = {}) {
   return data;
 }
 
-async function requestPost(action, payload = {}, withAuth = false) {
+async function requestPost(action, payload = {}, withAuth = false, timeoutMs = 20000) {
   if (!isApiConfigured()) {
     throw new ApiError(
       'VITE_API_URL belum dikonfigurasi. Atur URL Web App Google Apps Script di file .env terlebih dahulu.',
@@ -107,20 +143,23 @@ async function requestPost(action, payload = {}, withAuth = false) {
     body.token = getStoredToken();
   }
 
-  const res = await fetch(API_URL, {
-    method: 'POST',
-    redirect: 'follow',
-    headers: {
-      'Content-Type': 'text/plain;charset=utf-8',
+  const res = await fetchWithTimeout(
+    API_URL,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+      },
+      body: JSON.stringify(body),
     },
-    body: JSON.stringify(body),
-  });
+    timeoutMs
+  );
 
   if (!res.ok) {
     throw new ApiError(`Server merespons dengan status HTTP ${res.status}`);
   }
 
-  const data = await res.json();
+  const data = await parseJsonSafe(res);
   if (!data.ok) {
     if (data.code === 'UNAUTHORIZED' || String(data.error || '').startsWith('UNAUTHORIZED')) {
       if (unauthorizedHandler) unauthorizedHandler();
@@ -132,9 +171,9 @@ async function requestPost(action, payload = {}, withAuth = false) {
 
 export const api = {
   // --- Live Versioning & Publik ---
-  getVersion: () => requestGet('getVersion'),
-  getChanges: (since) => requestGet('getChanges', { since }),
-  getPublicData: () => requestGet('getPublicData'),
+  getVersion: () => requestGet('getVersion', {}, 12000),
+  getChanges: (since) => requestGet('getChanges', { since }, 15000),
+  getPublicData: () => requestGet('getPublicData', {}, 18000),
   getRooms: (includeInactive = false) =>
     requestGet('getRooms', includeInactive ? { token: getStoredToken() } : {}),
   getAvailability: (roomId, tanggal) =>
@@ -170,7 +209,7 @@ export const api = {
   saveRoom: (payload) => requestPost('saveRoom', payload, true),
   toggleRoomStatus: (room_id) => requestPost('toggleRoomStatus', { room_id }, true),
   uploadRoomImage: (base64, file_name, mime_type, room_name = '') =>
-    requestPost('uploadRoomImage', { base64, file_name, mime_type, room_name }, true),
+    requestPost('uploadRoomImage', { base64, file_name, mime_type, room_name }, true, 45000),
   checkDriveAccess: () => requestPost('checkDriveAccess', {}, true),
 
   // --- Khusus Superadmin ---

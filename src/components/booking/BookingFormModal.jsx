@@ -177,8 +177,24 @@ export function BookingFormModal({
     if (!form.tanggal) return 'Tanggal booking wajib diisi.';
     if (form.tanggal < nowParts.dateStr) return 'Tanggal tidak boleh di masa lalu.';
     if (!form.jam_mulai || !form.jam_selesai) return 'Jam mulai dan estimasi selesai wajib diisi.';
-    if (timeToMinutes(form.jam_selesai) <= timeToMinutes(form.jam_mulai)) {
+    const startMin = timeToMinutes(form.jam_mulai);
+    const endMin = timeToMinutes(form.jam_selesai);
+    const openMin = timeToMinutes(jamBuka);
+    const closeMin = timeToMinutes(jamTutup);
+    if (startMin < openMin || endMin > closeMin) {
+      return `Jam booking harus berada dalam jam operasional (${jamBuka} – ${jamTutup} WIB).`;
+    }
+    if (form.tanggal === nowParts.dateStr && startMin < nowParts.totalMinutes - 5) {
+      return 'Jam mulai yang dipilih sudah terlewat berdasarkan waktu server saat ini.';
+    }
+    if (endMin <= startMin) {
       return 'Estimasi jam selesai harus lebih besar dari jam mulai.';
+    }
+    if (endMin - startMin < 15) {
+      return 'Durasi booking minimal 15 menit.';
+    }
+    if (endMin - startMin > maxDurasiJam * 60) {
+      return `Durasi melebihi batas maksimal ${maxDurasiJam} jam per booking.`;
     }
     if (Number(form.jumlah_orang) < 1 || Number(form.jumlah_orang) > Number(room.kapasitas)) {
       return `Jumlah orang harus antara 1 hingga ${room.kapasitas} orang.`;
@@ -530,46 +546,37 @@ export function BookingFormModal({
 
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-                Jam Mulai <span className="text-rose-500">*</span>
+                Jam Mulai (WIB) <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
-                <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <select
+                <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-600 dark:text-emerald-400" />
+                <input
+                  type="time"
                   required
+                  min={jamBuka}
+                  max={jamTutup}
                   value={form.jam_mulai}
                   onChange={(e) => updateField('jam_mulai', e.target.value)}
-                  className="tabular-nums w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
-                >
-                  {availableStartTimes.length === 0 && (
-                    <option value="">Jam hari ini sudah berakhir</option>
-                  )}
-                  {availableStartTimes.map((t) => (
-                    <option key={t} value={t}>
-                      {t} WIB
-                    </option>
-                  ))}
-                </select>
+                  className="tabular-nums w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white dark:[color-scheme:dark]"
+                />
               </div>
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-                Estimasi Jam Selesai <span className="text-rose-500">*</span>
+                Estimasi Selesai (WIB) <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
-                <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <select
+                <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-600 dark:text-emerald-400" />
+                <input
+                  type="time"
                   required
+                  min={form.jam_mulai || jamBuka}
+                  max={jamTutup}
                   value={form.jam_selesai}
                   onChange={(e) => updateField('jam_selesai', e.target.value)}
-                  className="tabular-nums w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
-                >
-                  {availableEndTimes.map((t) => (
-                    <option key={t} value={t}>
-                      {t} WIB
-                    </option>
-                  ))}
-                </select>
+                  className="tabular-nums w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white dark:[color-scheme:dark]"
+                />
               </div>
             </div>
           </div>
@@ -625,7 +632,7 @@ export function BookingFormModal({
             </button>
             <button
               type="submit"
-              disabled={liveConflict.conflict || availableStartTimes.length === 0}
+              disabled={liveConflict.conflict}
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
             >
               <CheckCircle2 className="h-4 w-4" />

@@ -12,22 +12,21 @@ export function useLiveData() {
 }
 
 export function usePublicLiveData() {
-  const { apiConfigured, syncServerTime } = useLiveDataContext();
+  const { apiConfigured, markConnected } = useLiveDataContext();
 
   const query = useQuery({
     queryKey: ['public-data'],
     queryFn: async () => {
       const start = Date.now();
       const data = await api.getPublicData();
-      if (data.server_timestamp_ms) {
-        syncServerTime(data.server_timestamp_ms, Date.now() - start);
-      }
+      markConnected(data.server_timestamp_ms, Date.now() - start, data.data_version);
       return data;
     },
     enabled: apiConfigured,
     staleTime: 1000 * 60 * 5, // Hanya di-refetch otomatis ketika data_version berubah
     placeholderData: (prev) => prev, // Mencegah kedipan/layout shift saat update live
-    retry: 2,
+    retry: 3,
+    retryDelay: (attempt) => Math.min(4000, 1000 * attempt),
   });
 
   return {

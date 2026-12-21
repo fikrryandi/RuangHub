@@ -277,37 +277,31 @@ export function ManualBookingPage() {
           </div>
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-              Jam Mulai *
+              Jam Mulai (WIB) *
             </label>
-            <select
+            <input
+              type="time"
+              required
+              min={form.override ? undefined : jamBuka}
+              max={form.override ? undefined : jamTutup}
               value={form.jam_mulai}
               onChange={(e) => setForm({ ...form, jam_mulai: e.target.value })}
-              className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
-            >
-              {timeOptions.slice(0, -1).map((t) => (
-                <option key={t} value={t}>
-                  {t} WIB
-                </option>
-              ))}
-            </select>
+              className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-navy-700 dark:bg-navy-950 dark:text-white dark:[color-scheme:dark]"
+            />
           </div>
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-              Estimasi Selesai *
+              Estimasi Selesai (WIB) *
             </label>
-            <select
+            <input
+              type="time"
+              required
+              min={form.override ? undefined : form.jam_mulai || jamBuka}
+              max={form.override ? undefined : jamTutup}
               value={form.jam_selesai}
               onChange={(e) => setForm({ ...form, jam_selesai: e.target.value })}
-              className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
-            >
-              {timeOptions
-                .filter((t) => timeToMinutes(t) > timeToMinutes(form.jam_mulai))
-                .map((t) => (
-                  <option key={t} value={t}>
-                    {t} WIB
-                  </option>
-                ))}
-            </select>
+              className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-navy-700 dark:bg-navy-950 dark:text-white dark:[color-scheme:dark]"
+            />
           </div>
         </div>
 

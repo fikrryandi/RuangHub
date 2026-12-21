@@ -638,22 +638,20 @@ export function BookingsPage() {
           <form onSubmit={handleExtendSubmit} className="space-y-4">
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-                Estimasi Jam Selesai Baru
+                Estimasi Jam Selesai Baru (WIB)
               </label>
-              <select
+              <input
+                type="time"
                 required
+                min={extendModal.jam_mulai}
+                max={extendOverride ? undefined : settings.jam_tutup || '21:00'}
                 value={extendTime}
                 onChange={(e) => setExtendTime(e.target.value)}
-                className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-navy-700 dark:bg-navy-950 dark:text-white"
-              >
-                {timeOptions
-                  .filter((t) => timeToMinutes(t) > timeToMinutes(extendModal.jam_mulai))
-                  .map((t) => (
-                    <option key={t} value={t}>
-                      {t} WIB
-                    </option>
-                  ))}
-              </select>
+                className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-navy-700 dark:bg-navy-950 dark:text-white dark:[color-scheme:dark]"
+              />
+              <p className="mt-1 text-[11px] text-slate-400">
+                Jam operasional hingga {settings.jam_tutup || '21:00'} WIB.
+              </p>
             </div>
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">

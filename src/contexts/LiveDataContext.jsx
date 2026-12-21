@@ -53,6 +53,25 @@ export function LiveDataProvider({ children }) {
     queryClient.invalidateQueries({ queryKey: ['admin-users'] });
   }, [queryClient]);
 
+  const markConnected = useCallback(
+    (serverTimestampMs, rttMs = 0, nextVer = null) => {
+      failCountRef.current = 0;
+      if (serverTimestampMs) {
+        syncServerTime(serverTimestampMs, rttMs);
+      }
+      if (nextVer && Number(nextVer) > versionRef.current) {
+        versionRef.current = Number(nextVer);
+        setDataVersion(Number(nextVer));
+      }
+      const syncedMs = serverTimestampMs
+        ? Number(serverTimestampMs) + Math.round(rttMs / 2)
+        : Date.now() + serverOffsetMs;
+      setLastUpdated(new Date(syncedMs));
+      setLiveStatus('live');
+    },
+    [serverOffsetMs, syncServerTime]
+  );
+
   const notifyLocalMutation = useCallback(
     (nextVersion) => {
       if (nextVersion && Number(nextVersion) > versionRef.current) {
@@ -109,6 +128,7 @@ export function LiveDataProvider({ children }) {
 
         if (!mountedRef.current) return;
 
+        const wasDisconnected = failCountRef.current > 0;
         failCountRef.current = 0;
 
         if (res.server_timestamp_ms) {
@@ -122,7 +142,7 @@ export function LiveDataProvider({ children }) {
         const serverVer = Number(res.data_version || 1);
         const hasVersionChanged = versionRef.current !== 0 && serverVer !== versionRef.current;
 
-        if (hasVersionChanged) {
+        if (hasVersionChanged || wasDisconnected) {
           setLiveStatus('syncing');
           versionRef.current = serverVer;
           setDataVersion(serverVer);
@@ -202,6 +222,7 @@ export function LiveDataProvider({ children }) {
         apiConfigured,
         getSyncedNow,
         syncServerTime,
+        markConnected,
         notifyLocalMutation,
         invalidateLiveQueries,
       }}
