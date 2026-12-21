@@ -1,0 +1,191 @@
+import { useState } from 'react';
+import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Sun, Moon, Menu, X, SearchCheck, Building2, ShieldCheck, AlertCircle } from 'lucide-react';
+import { Logo } from '../common/Logo';
+import { RealtimeClock } from '../common/RealtimeClock';
+import { LiveIndicator } from '../common/LiveIndicator';
+import { useTheme } from '../../contexts/ThemeContext';
+import { useLiveData, usePublicLiveData } from '../../hooks/useLiveData';
+
+export function PublicLayout() {
+  const { isDark, toggleTheme } = useTheme();
+  const { apiConfigured } = useLiveData();
+  const { settings } = usePublicLiveData();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const navLinkClass = ({ isActive }) =>
+    `inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
+      isActive
+        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+        : 'text-slate-600 hover:bg-slate-100 hover:text-navy-900 dark:text-slate-300 dark:hover:bg-navy-800 dark:hover:text-white'
+    }`;
+
+  return (
+    <div className="flex min-h-screen flex-col bg-slate-50 dark:bg-navy-950">
+      {/* Sticky Topbar */}
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-navy-800/90 dark:bg-navy-950/90">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3 md:gap-6">
+            <Link to="/" className="shrink-0 focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-xl">
+              <Logo size="sm" customLogoUrl={settings.logo_url} />
+            </Link>
+
+            <nav className="hidden md:flex items-center gap-1" aria-label="Navigasi utama">
+              <NavLink to="/" end className={navLinkClass}>
+                <Building2 className="h-4 w-4" />
+                Jelajahi Ruangan
+              </NavLink>
+              <NavLink to="/cek-status" className={navLinkClass}>
+                <SearchCheck className="h-4 w-4" />
+                Cek Status & Checkout
+              </NavLink>
+            </nav>
+          </div>
+
+          {/* Kanan: Realtime Clock + LIVE Indicator + Dark Mode + Admin */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <RealtimeClock />
+            <LiveIndicator />
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+              className="rounded-xl border border-slate-200/80 bg-white p-2 text-slate-600 transition hover:bg-slate-100 hover:text-navy-900 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-navy-800"
+            >
+              {isDark ? <Sun className="h-4 w-4 text-gold-400" /> : <Moon className="h-4 w-4" />}
+            </button>
+
+            <Link
+              to="/admin/login"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-navy-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-navy-800 dark:border-navy-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Admin
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label="Buka menu navigasi"
+              aria-expanded={mobileMenuOpen}
+              className="inline-flex rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-navy-700 dark:text-slate-200 dark:hover:bg-navy-800 md:hidden"
+            >
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Nav Drawer */}
+        {mobileMenuOpen && (
+          <div className="border-t border-slate-200 bg-white px-4 py-3 dark:border-navy-800 dark:bg-navy-900 md:hidden">
+            <nav className="flex flex-col gap-1" aria-label="Navigasi mobile">
+              <NavLink to="/" end className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
+                <Building2 className="h-4 w-4" />
+                Jelajahi Ruangan
+              </NavLink>
+              <NavLink to="/cek-status" className={navLinkClass} onClick={() => setMobileMenuOpen(false)}>
+                <SearchCheck className="h-4 w-4" />
+                Cek Status & Check-in / Checkout
+              </NavLink>
+              <Link
+                to="/admin/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="mt-1 inline-flex items-center gap-2 rounded-xl bg-navy-900 px-3.5 py-2.5 text-sm font-semibold text-white dark:bg-emerald-600"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                Masuk Panel Admin
+              </Link>
+            </nav>
+          </div>
+        )}
+      </header>
+
+      {/* Peringatan jika VITE_API_URL belum diatur */}
+      {!apiConfigured && (
+        <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          <div className="mx-auto flex max-w-7xl items-center gap-2.5">
+            <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <p>
+              <strong>Konfigurasi Backend Diperlukan:</strong> Variabel{' '}
+              <code className="rounded bg-amber-200/70 px-1.5 py-0.5 font-mono dark:bg-amber-500/20">
+                VITE_API_URL
+              </code>{' '}
+              belum diarahkan ke URL Web App Google Apps Script Anda. Lihat panduan lengkap di{' '}
+              <strong>README.md</strong>.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <main className="flex-1">
+        <Outlet />
+      </main>
+
+      {/* Footer RuangHub */}
+      <footer className="mt-16 border-t border-slate-200/80 bg-white dark:border-navy-800 dark:bg-navy-900/70">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+          <div className="grid gap-8 md:grid-cols-3">
+            <div className="space-y-3">
+              <Logo size="md" showTagline customLogoUrl={settings.logo_url} />
+              <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                {settings.nama_instansi || 'RuangHub'} — Platform pemesanan ruangan modern dengan
+                ketersediaan realtime, sistem anti-bentrok otomatis, serta check-in &amp; checkout mandiri.
+              </p>
+            </div>
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Menu Cepat
+              </h4>
+              <ul className="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+                <li>
+                  <Link to="/" className="transition hover:text-emerald-600 dark:hover:text-emerald-400">
+                    Daftar &amp; Ketersediaan Ruangan
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/cek-status" className="transition hover:text-emerald-600 dark:hover:text-emerald-400">
+                    Cek Status Booking / Check-in &amp; Checkout
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/admin/login" className="transition hover:text-emerald-600 dark:hover:text-emerald-400">
+                    Portal Admin &amp; Super Admin
+                  </Link>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Jam Operasional &amp; Aturan
+              </h4>
+              <ul className="mt-3 space-y-1.5 text-sm text-slate-600 dark:text-slate-300">
+                <li>
+                  Jam Operasional:{' '}
+                  <strong className="text-slate-900 dark:text-white">
+                    {settings.jam_buka} – {settings.jam_tutup} WIB
+                  </strong>
+                </li>
+                <li>
+                  Masa Toleransi Persiapan:{' '}
+                  <strong className="text-slate-900 dark:text-white">
+                    {settings.durasi_toleransi_menit} menit
+                  </strong>
+                </li>
+                <li className="text-xs text-slate-500 dark:text-slate-400">
+                  Ruangan tetap berstatus terisi hingga pemesan melakukan checkout.
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-slate-100 pt-6 text-xs text-slate-500 dark:border-navy-800 dark:text-slate-400 sm:flex-row">
+            <p>&copy; {new Date().getFullYear()} RuangHub. Seluruh hak cipta dilindungi.</p>
+            <p>Sistem Booking Ruangan Realtime • Zona Waktu Asia/Jakarta (WIB)</p>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

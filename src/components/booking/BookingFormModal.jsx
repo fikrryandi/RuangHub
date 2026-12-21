@@ -1,0 +1,639 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Info,
+  Loader2,
+  Send,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
+import { Modal } from '../common/Modal';
+import { BookingSuccessCard } from './BookingSuccessCard';
+import { KEPERLUAN_OPTIONS } from '../../config/constants';
+import { api } from '../../services/api';
+import { useLiveData } from '../../hooks/useLiveData';
+import { useToast } from '../../contexts/ToastContext';
+import {
+  computeBlockUntil,
+  evaluateRoomConflict,
+  findNearestAvailableSlots,
+  formatDuration,
+  formatTanggalId,
+  generateTimeOptions,
+  getWibParts,
+  minutesToTime,
+  timeToMinutes,
+} from '../../utils/time';
+
+export function BookingFormModal({
+  open,
+  onClose,
+  room,
+  bookings = [],
+  settings = {},
+  initialDate = '',
+  initialStart = '',
+  initialEnd = '',
+}) {
+  const { getSyncedNow, notifyLocalMutation } = useLiveData();
+  const { toast } = useToast();
+
+  const syncedNow = getSyncedNow();
+  const nowParts = getWibParts(syncedNow);
+  const jamBuka = settings.jam_buka || '07:00';
+  const jamTutup = settings.jam_tutup || '21:00';
+  const toleransiMin = Number(settings.durasi_toleransi_menit || 30);
+  const maxDurasiJam = Number(settings.max_durasi_jam || 8);
+
+  const [step, setStep] = useState('form'); // form | summary | success
+  const [submitting, setSubmitting] = useState(false);
+  const [serverSuggestions, setServerSuggestions] = useState([]);
+  const [submitError, setSubmitError] = useState('');
+  const [successResult, setSuccessResult] = useState(null);
+
+  const [form, setForm] = useState({
+    nama_pemesan: '',
+    asal_instansi: '',
+    keperluan: 'Rapat',
+    keterangan: '',
+    tanggal: initialDate || nowParts.dateStr,
+    jam_mulai: initialStart || '09:00',
+    jam_selesai: initialEnd || '11:00',
+    jumlah_orang: 5,
+    no_hp: '',
+    setuju_aturan: false,
+    bersedia_checkout: false,
+  });
+
+  // Inisialisasi nilai tanggal & jam saat modal dibuka (tidak ter-reset saat polling live)
+  useEffect(() => {
+    if (!open || !room) return;
+    const nowP = getWibParts(getSyncedNow());
+    const openMin = timeToMinutes(jamBuka);
+    const closeMin = timeToMinutes(jamTutup);
+    const defaultStartMin =
+      (initialDate || nowP.dateStr) === nowP.dateStr
+        ? Math.min(closeMin - 60, Math.max(openMin, Math.ceil(nowP.totalMinutes / 30) * 30))
+        : Math.max(openMin, 9 * 60);
+    const defStart = initialStart || minutesToTime(defaultStartMin);
+    const defEnd = initialEnd || minutesToTime(Math.min(closeMin, timeToMinutes(defStart) + 120));
+
+    setStep('form');
+    setSubmitError('');
+    setServerSuggestions([]);
+    setSuccessResult(null);
+    setForm((prev) => ({
+      ...prev,
+      tanggal: initialDate || nowP.dateStr,
+      jam_mulai: defStart,
+      jam_selesai: timeToMinutes(defEnd) > timeToMinutes(defStart) ? defEnd : minutesToTime(Math.min(closeMin, timeToMinutes(defStart) + 60)),
+      jumlah_orang: Math.min(prev.jumlah_orang || 5, room.kapasitas || 10),
+    }));
+  }, [open, room?.id, initialDate, initialStart, initialEnd]);
+
+  const timeOptions = useMemo(
+    () => generateTimeOptions(jamBuka, jamTutup, 30),
+    [jamBuka, jamTutup]
+  );
+
+  // Filter jam mulai agar tidak menampilkan jam yang sudah lewat hari ini
+  const availableStartTimes = useMemo(() => {
+    const isToday = form.tanggal === nowParts.dateStr;
+    return timeOptions.slice(0, -1).filter((t) => {
+      if (!isToday) return true;
+      return timeToMinutes(t) >= nowParts.totalMinutes - 5;
+    });
+  }, [timeOptions, form.tanggal, nowParts.dateStr, nowParts.totalMinutes]);
+
+  const availableEndTimes = useMemo(() => {
+    const startMin = timeToMinutes(form.jam_mulai);
+    const maxEndMin = startMin + maxDurasiJam * 60;
+    return timeOptions.filter((t) => {
+      const m = timeToMinutes(t);
+      return m > startMin && m <= maxEndMin;
+    });
+  }, [timeOptions, form.jam_mulai, maxDurasiJam]);
+
+  // Validasi live konflik slot secara otomatis saat bookings terupdate oleh mesin LIVE
+  const liveConflict = useMemo(() => {
+    if (!room || !form.tanggal || !form.jam_mulai || !form.jam_selesai) return { conflict: false };
+    if (timeToMinutes(form.jam_selesai) <= timeToMinutes(form.jam_mulai)) return { conflict: false };
+    return evaluateRoomConflict({
+      roomId: room.id,
+      tanggal: form.tanggal,
+      jamMulai: form.jam_mulai,
+      jamSelesai: form.jam_selesai,
+      bookings,
+      settings,
+      syncedNow,
+    });
+  }, [room, form.tanggal, form.jam_mulai, form.jam_selesai, bookings, settings, syncedNow]);
+
+  const liveSuggestions = useMemo(() => {
+    if (!room || !liveConflict.conflict) return [];
+    const dur = Math.max(30, timeToMinutes(form.jam_selesai) - timeToMinutes(form.jam_mulai));
+    return findNearestAvailableSlots({
+      roomId: room.id,
+      tanggal: form.tanggal,
+      durationMin: dur,
+      bookings,
+      settings,
+      syncedNow,
+    });
+  }, [room, liveConflict.conflict, form.tanggal, form.jam_mulai, form.jam_selesai, bookings, settings, syncedNow]);
+
+  const blockUntil = useMemo(
+    () => computeBlockUntil(form.jam_selesai, toleransiMin, jamTutup),
+    [form.jam_selesai, toleransiMin, jamTutup]
+  );
+
+  const durationLabel = formatDuration(form.jam_mulai, form.jam_selesai);
+
+  const updateField = (key, value) => {
+    setSubmitError('');
+    setServerSuggestions([]);
+    setForm((prev) => {
+      const next = { ...prev, [key]: value };
+      if (key === 'jam_mulai') {
+        const sMin = timeToMinutes(value);
+        const eMin = timeToMinutes(prev.jam_selesai);
+        const closeMin = timeToMinutes(jamTutup);
+        if (eMin <= sMin || eMin - sMin > maxDurasiJam * 60) {
+          next.jam_selesai = minutesToTime(Math.min(closeMin, sMin + 60));
+        }
+      }
+      return next;
+    });
+  };
+
+  const validateBeforeSummary = () => {
+    if (!form.nama_pemesan.trim()) return 'Nama lengkap wajib diisi.';
+    if (!form.asal_instansi.trim()) return 'Asal / instansi wajib diisi.';
+    if (!form.keperluan.trim()) return 'Keperluan / kepentingan wajib dipilih.';
+    if (!form.tanggal) return 'Tanggal booking wajib diisi.';
+    if (form.tanggal < nowParts.dateStr) return 'Tanggal tidak boleh di masa lalu.';
+    if (!form.jam_mulai || !form.jam_selesai) return 'Jam mulai dan estimasi selesai wajib diisi.';
+    if (timeToMinutes(form.jam_selesai) <= timeToMinutes(form.jam_mulai)) {
+      return 'Estimasi jam selesai harus lebih besar dari jam mulai.';
+    }
+    if (Number(form.jumlah_orang) < 1 || Number(form.jumlah_orang) > Number(room.kapasitas)) {
+      return `Jumlah orang harus antara 1 hingga ${room.kapasitas} orang.`;
+    }
+    if (liveConflict.conflict) {
+      return liveConflict.reason;
+    }
+    if (!form.setuju_aturan) {
+      return 'Anda harus menyetujui aturan penggunaan ruangan terlebih dahulu.';
+    }
+    if (!form.bersedia_checkout) {
+      return 'Centang kesediaan untuk melakukan checkout setelah selesai menggunakan ruangan.';
+    }
+    return '';
+  };
+
+  const handleReviewClick = (e) => {
+    e.preventDefault();
+    const err = validateBeforeSummary();
+    if (err) {
+      setSubmitError(err);
+      return;
+    }
+    setSubmitError('');
+    setStep('summary');
+  };
+
+  const handleSubmitBooking = async () => {
+    if (liveConflict.conflict) {
+      setSubmitError(liveConflict.reason);
+      setStep('form');
+      return;
+    }
+    setSubmitting(true);
+    setSubmitError('');
+    try {
+      const res = await api.createBooking({
+        room_id: room.id,
+        nama_pemesan: form.nama_pemesan.trim(),
+        asal_instansi: form.asal_instansi.trim(),
+        keperluan: form.keperluan,
+        keterangan: form.keterangan.trim(),
+        no_hp: form.no_hp.trim(),
+        tanggal: form.tanggal,
+        jam_mulai: form.jam_mulai,
+        jam_selesai: form.jam_selesai,
+        jumlah_orang: Number(form.jumlah_orang),
+      });
+      notifyLocalMutation(res.data_version);
+      setSuccessResult(res);
+      setStep('success');
+      toast.success(`Kode Booking ${res.kode_booking} berhasil dibuat!`);
+    } catch (err) {
+      setSubmitError(err.message || 'Gagal mengirim permintaan booking.');
+      if (err.suggestions?.length) {
+        setServerSuggestions(err.suggestions);
+      }
+      setStep('form');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const allSuggestions = serverSuggestions.length > 0 ? serverSuggestions : liveSuggestions;
+
+  if (!room) return null;
+
+  return (
+    <Modal
+      open={open}
+      onClose={submitting ? undefined : onClose}
+      title={
+        step === 'success'
+          ? ''
+          : step === 'summary'
+          ? 'Konfirmasi Ringkasan Booking'
+          : `Pesan ${room.nama}`
+      }
+      subtitle={
+        step === 'success'
+          ? ''
+          : `Kapasitas maks. ${room.kapasitas} orang • Jam operasional ${jamBuka}–${jamTutup} WIB`
+      }
+      maxWidth="max-w-2xl"
+    >
+      {step === 'success' && successResult ? (
+        <BookingSuccessCard result={successResult} onClose={onClose} />
+      ) : step === 'summary' ? (
+        <div className="space-y-5">
+          {/* Peringatan live jika slot tiba-tiba diambil orang lain saat berada di halaman ringkasan */}
+          {liveConflict.conflict && (
+            <div className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200">
+              <p className="font-bold">Slot Baru Saja Diambil Orang Lain!</p>
+              <p className="mt-1 text-xs">{liveConflict.reason}</p>
+            </div>
+          )}
+
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-5 dark:border-navy-700 dark:bg-navy-800/60">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Detail Permintaan Booking
+            </h4>
+            <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-xs text-slate-500 dark:text-slate-400">Ruangan</dt>
+                <dd className="font-bold text-navy-950 dark:text-white">{room.nama}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500 dark:text-slate-400">Tanggal</dt>
+                <dd className="font-bold text-navy-950 dark:text-white">
+                  {formatTanggalId(form.tanggal)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500 dark:text-slate-400">Jam &amp; Estimasi Selesai</dt>
+                <dd className="tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
+                  {form.jam_mulai} – {form.jam_selesai} WIB ({durationLabel})
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500 dark:text-slate-400">Blokir + Masa Toleransi</dt>
+                <dd className="tabular-nums font-bold text-amber-700 dark:text-gold-300">
+                  Hingga {blockUntil} WIB (+{toleransiMin} menit)
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500 dark:text-slate-400">Nama Pemesan</dt>
+                <dd className="font-bold text-navy-950 dark:text-white">{form.nama_pemesan}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500 dark:text-slate-400">Asal / Instansi</dt>
+                <dd className="font-bold text-navy-950 dark:text-white">{form.asal_instansi}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500 dark:text-slate-400">Keperluan</dt>
+                <dd className="font-bold text-navy-950 dark:text-white">
+                  {form.keperluan} ({form.jumlah_orang} orang)
+                </dd>
+              </div>
+              {form.no_hp && (
+                <div>
+                  <dt className="text-xs text-slate-500 dark:text-slate-400">No. HP / WhatsApp</dt>
+                  <dd className="font-bold text-navy-950 dark:text-white">{form.no_hp}</dd>
+                </div>
+              )}
+              {form.keterangan && (
+                <div className="sm:col-span-2">
+                  <dt className="text-xs text-slate-500 dark:text-slate-400">Keterangan Singkat</dt>
+                  <dd className="font-medium text-slate-700 dark:text-slate-200">{form.keterangan}</dd>
+                </div>
+              )}
+            </dl>
+          </div>
+
+          <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <p>
+              Setelah dikirim, Anda akan mendapatkan <strong>Kode Booking</strong> dan{' '}
+              <strong>PIN Checkout</strong> rahasia. Wajib melakukan check-in saat mulai dan checkout
+              segera setelah acara selesai.
+            </p>
+          </div>
+
+          <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-between">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => setStep('form')}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-navy-700 dark:text-slate-200 dark:hover:bg-navy-800"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Ubah Isian
+            </button>
+            <button
+              type="button"
+              disabled={submitting || liveConflict.conflict}
+              onClick={handleSubmitBooking}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Mengirim Permintaan...
+                </>
+              ) : (
+                <>
+                  <Send className="h-4 w-4" />
+                  Kirim Permintaan Booking
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={handleReviewClick} className="space-y-4">
+          {/* Peringatan Konflik Live + Saran Slot */}
+          {(liveConflict.conflict || submitError) && (
+            <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-900 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+                <div>
+                  <p className="font-bold">Jadwal Tidak Tersedia / Perhatian</p>
+                  <p className="mt-0.5 leading-relaxed">{submitError || liveConflict.reason}</p>
+                </div>
+              </div>
+              {allSuggestions.length > 0 && (
+                <div className="mt-3 border-t border-rose-200/80 pt-2.5 dark:border-rose-500/20">
+                  <p className="font-semibold text-rose-800 dark:text-rose-200">
+                    Saran slot kosong terdekat di tanggal ini (klik untuk pilih):
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {allSuggestions.map((s) => (
+                      <button
+                        key={`${s.jam_mulai}-${s.jam_selesai}`}
+                        type="button"
+                        onClick={() => {
+                          setForm((prev) => ({
+                            ...prev,
+                            jam_mulai: s.jam_mulai,
+                            jam_selesai: s.jam_selesai,
+                          }));
+                          setSubmitError('');
+                          setServerSuggestions([]);
+                        }}
+                        className="tabular-nums rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-emerald-700 shadow-sm ring-1 ring-emerald-300 transition hover:bg-emerald-50 dark:bg-navy-900 dark:text-emerald-300 dark:ring-emerald-500/40"
+                      >
+                        {s.jam_mulai} – {s.jam_selesai} WIB
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Identitas Pemesan */}
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                Nama Lengkap <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={form.nama_pemesan}
+                onChange={(e) => updateField('nama_pemesan', e.target.value)}
+                placeholder="Contoh: Budi Santoso"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                Asal / Instansi <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={form.asal_instansi}
+                onChange={(e) => updateField('asal_instansi', e.target.value)}
+                placeholder="Divisi, Perusahaan, Sekolah, Organisasi"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+              />
+            </div>
+          </div>
+
+          {/* Keperluan & Jumlah Orang */}
+          <div className="grid gap-3.5 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                Keperluan <span className="text-rose-500">*</span>
+              </label>
+              <select
+                required
+                value={form.keperluan}
+                onChange={(e) => updateField('keperluan', e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+              >
+                {KEPERLUAN_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                Jumlah Orang <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <Users className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="number"
+                  min={1}
+                  max={room.kapasitas}
+                  required
+                  value={form.jumlah_orang}
+                  onChange={(e) => updateField('jumlah_orang', e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                No. HP / WhatsApp <span className="font-normal text-slate-400">(opsional)</span>
+              </label>
+              <input
+                type="tel"
+                value={form.no_hp}
+                onChange={(e) => updateField('no_hp', e.target.value)}
+                placeholder="08xxxxxxxxxx"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              Keterangan Singkat Acara
+            </label>
+            <input
+              type="text"
+              value={form.keterangan}
+              onChange={(e) => updateField('keterangan', e.target.value)}
+              placeholder="Contoh: Rapat evaluasi Q4 bersama tim pemasaran"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+            />
+          </div>
+
+          {/* Tanggal & Jam */}
+          <div className="grid gap-3.5 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                Tanggal <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="date"
+                  required
+                  min={nowParts.dateStr}
+                  value={form.tanggal}
+                  onChange={(e) => updateField('tanggal', e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                Jam Mulai <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <select
+                  required
+                  value={form.jam_mulai}
+                  onChange={(e) => updateField('jam_mulai', e.target.value)}
+                  className="tabular-nums w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+                >
+                  {availableStartTimes.length === 0 && (
+                    <option value="">Jam hari ini sudah berakhir</option>
+                  )}
+                  {availableStartTimes.map((t) => (
+                    <option key={t} value={t}>
+                      {t} WIB
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                Estimasi Jam Selesai <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <select
+                  required
+                  value={form.jam_selesai}
+                  onChange={(e) => updateField('jam_selesai', e.target.value)}
+                  className="tabular-nums w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+                >
+                  {availableEndTimes.map((t) => (
+                    <option key={t} value={t}>
+                      {t} WIB
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Info Durasi & Masa Toleransi Otomatis */}
+          {durationLabel !== '-' && (
+            <div className="flex items-start gap-2.5 rounded-2xl border border-sky-200/80 bg-sky-50/70 p-3.5 text-xs text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
+              <p className="leading-relaxed">
+                Estimasi <strong>{form.jam_mulai} – {form.jam_selesai} WIB</strong> ({durationLabel}).
+                Ruangan ditahan hingga <strong>{blockUntil} WIB</strong> karena ada masa toleransi{' '}
+                <strong>{toleransiMin} menit</strong> untuk persiapan &amp; pembersihan. Jika Anda checkout lebih awal, sisa masa toleransi langsung dilepas.
+              </p>
+            </div>
+          )}
+
+          {/* Persetujuan */}
+          <div className="space-y-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-navy-700 dark:bg-navy-800/50">
+            <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200">
+              <input
+                type="checkbox"
+                checked={form.setuju_aturan}
+                onChange={(e) => updateField('setuju_aturan', e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              />
+              <span>
+                Saya telah membaca dan menyetujui seluruh aturan serta tata tertib penggunaan{' '}
+                <strong>{room.nama}</strong>.
+              </span>
+            </label>
+
+            <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200">
+              <input
+                type="checkbox"
+                checked={form.bersedia_checkout}
+                onChange={(e) => updateField('bersedia_checkout', e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              />
+              <span>
+                <strong>Saya bersedia checkout setelah selesai menggunakan ruangan</strong> agar ruangan
+                dapat segera digunakan oleh pemesan berikutnya.
+              </span>
+            </label>
+          </div>
+
+          <div className="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-navy-700 dark:text-slate-200 dark:hover:bg-navy-800"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={liveConflict.conflict || availableStartTimes.length === 0}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              Lanjut ke Ringkasan
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}

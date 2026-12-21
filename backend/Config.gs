@@ -1,0 +1,104 @@
+/**
+ * ============================================================================
+ * RUANGHUB — Config.gs
+ * Konfigurasi global, struktur kolom sheet, status booking, dan pengaturan awal.
+ * ============================================================================
+ */
+
+/**
+ * OPSIONAL:
+ * Jika Anda membuat project Apps Script dari Extensions > Apps Script di dalam
+ * Google Spreadsheet (Container-Bound), biarkan SPREADSHEET_ID kosong ('').
+ * Jika Anda membuat Standalone Apps Script di script.google.com, tempel ID
+ * Google Spreadsheet Anda di sini (bagian antara /d/ dan /edit di URL Sheet).
+ */
+var SPREADSHEET_ID = '';
+
+var SHEET_NAMES = {
+  ROOMS: 'Rooms',
+  BOOKINGS: 'Bookings',
+  USERS: 'Users',
+  SESSIONS: 'Sessions',
+  LOGS: 'Logs',
+  SETTINGS: 'Settings',
+};
+
+var HEADERS = {
+  Rooms: [
+    'id',
+    'nama',
+    'deskripsi',
+    'kapasitas',
+    'tipe_layout',
+    'fasilitas',
+    'gambar',
+    'aturan',
+    'harga',
+    'status',
+  ],
+  Bookings: [
+    'id',
+    'kode_booking',
+    'pin_checkout',
+    'room_id',
+    'nama_pemesan',
+    'asal_instansi',
+    'keperluan',
+    'keterangan',
+    'no_hp',
+    'tanggal',
+    'jam_mulai',
+    'jam_selesai',
+    'jam_blokir_sampai',
+    'jumlah_orang',
+    'status',
+    'checkin_at',
+    'checkout_at',
+    'checkout_oleh',
+    'catatan_admin',
+    'dibuat_oleh',
+    'created_at',
+    'updated_at',
+  ],
+  Users: ['id', 'nama', 'username', 'password_hash', 'role', 'status'],
+  Sessions: ['token', 'user_id', 'expired_at'],
+  Logs: ['timestamp', 'user', 'aksi', 'detail'],
+  Settings: ['key', 'value'],
+};
+
+var BLOCKING_STATUSES = ['pending', 'approved', 'berlangsung'];
+
+var VALID_STATUSES = [
+  'pending',
+  'approved',
+  'berlangsung',
+  'selesai',
+  'rejected',
+  'cancelled',
+  'tidak_hadir',
+];
+
+var DEFAULT_SETTINGS = {
+  nama_instansi: 'RuangHub Space & Convention',
+  jam_buka: '07:00',
+  jam_tutup: '21:00',
+  max_durasi_jam: '8',
+  durasi_toleransi_menit: '30',
+  batas_tidak_hadir_menit: '30',
+  interval_refresh_detik: '5',
+  logo_url: '',
+  email_admin: 'admin@ruanghub.id',
+  zona_waktu: 'Asia/Jakarta',
+};
+
+var SESSION_DURATION_HOURS = 24;
+var UPLOAD_FOLDER_NAME = 'RuangHub_Uploads';
+
+/**
+ * Folder Google Drive resmi untuk seluruh dokumentasi / foto ruangan RuangHub.
+ * Link: https://drive.google.com/drive/folders/1XGHrH5Eh6ZIpfBTDJwMrps10NduSJaxz?usp=drive_link
+ * Pastikan akun Google yang men-deploy Web App memiliki akses EDITOR pada folder ini.
+ */
+var DRIVE_DOCUMENTATION_FOLDER_ID = '1XGHrH5Eh6ZIpfBTDJwMrps10NduSJaxz';
+var DRIVE_DOCUMENTATION_FOLDER_URL =
+  'https://drive.google.com/drive/folders/1XGHrH5Eh6ZIpfBTDJwMrps10NduSJaxz?usp=drive_link';

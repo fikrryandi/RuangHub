@@ -1,0 +1,372 @@
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { CalendarPlus, AlertTriangle, Loader2, ShieldAlert } from 'lucide-react';
+import { api } from '../../services/api';
+import { useAuth } from '../../contexts/AuthContext';
+import { useLiveData } from '../../hooks/useLiveData';
+import { useToast } from '../../contexts/ToastContext';
+import { BookingSuccessCard } from '../../components/booking/BookingSuccessCard';
+import { KEPERLUAN_OPTIONS } from '../../config/constants';
+import {
+  computeBlockUntil,
+  evaluateRoomConflict,
+  generateTimeOptions,
+  getWibParts,
+  timeToMinutes,
+} from '../../utils/time';
+
+export function ManualBookingPage() {
+  const { isSuperAdmin } = useAuth();
+  const { apiConfigured, getSyncedNow, notifyLocalMutation } = useLiveData();
+  const { toast } = useToast();
+
+  const syncedNow = getSyncedNow();
+  const todayStr = getWibParts(syncedNow).dateStr;
+
+  const query = useQuery({
+    queryKey: ['admin-bookings'],
+    queryFn: () => api.getAdminBookings(),
+    enabled: apiConfigured,
+    staleTime: 1000 * 60 * 5,
+    placeholderData: (prev) => prev,
+  });
+
+  const rooms = (query.data?.rooms || []).filter((r) => r.status === 'aktif');
+  const bookings = query.data?.bookings || [];
+  const settings = query.data?.settings || {};
+  const jamBuka = settings.jam_buka || '07:00';
+  const jamTutup = settings.jam_tutup || '21:00';
+  const toleransi = Number(settings.durasi_toleransi_menit || 30);
+
+  const [form, setForm] = useState({
+    room_id: '',
+    nama_pemesan: '',
+    asal_instansi: '',
+    keperluan: 'Rapat',
+    keterangan: '',
+    no_hp: '',
+    tanggal: todayStr,
+    jam_mulai: '09:00',
+    jam_selesai: '11:00',
+    jumlah_orang: 10,
+    status: 'approved',
+    catatan_admin: '',
+    override: false,
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState(null);
+
+  const timeOptions = useMemo(() => generateTimeOptions(jamBuka, jamTutup, 30), [jamBuka, jamTutup]);
+  const selectedRoom = rooms.find((r) => r.id === form.room_id) || rooms[0];
+  const effectiveRoomId = form.room_id || selectedRoom?.id || '';
+
+  const conflict = useMemo(() => {
+    if (!effectiveRoomId || !form.tanggal || !form.jam_mulai || !form.jam_selesai) {
+      return { conflict: false };
+    }
+    if (timeToMinutes(form.jam_selesai) <= timeToMinutes(form.jam_mulai)) {
+      return { conflict: false };
+    }
+    return evaluateRoomConflict({
+      roomId: effectiveRoomId,
+      tanggal: form.tanggal,
+      jamMulai: form.jam_mulai,
+      jamSelesai: form.jam_selesai,
+      bookings,
+      settings,
+      syncedNow,
+    });
+  }, [effectiveRoomId, form.tanggal, form.jam_mulai, form.jam_selesai, bookings, settings, syncedNow]);
+
+  const blockUntil = computeBlockUntil(form.jam_selesai, toleransi, jamTutup);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!effectiveRoomId) {
+      toast.error('Pilih ruangan terlebih dahulu.');
+      return;
+    }
+    if (conflict.conflict && !(isSuperAdmin && form.override)) {
+      toast.error(conflict.reason);
+      return;
+    }
+    if (isSuperAdmin && form.override && !form.catatan_admin.trim()) {
+      toast.error('Catatan alasan wajib diisi jika menggunakan Override Super Admin.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await api.createManualBooking({
+        ...form,
+        room_id: effectiveRoomId,
+        jumlah_orang: Number(form.jumlah_orang),
+        override: isSuperAdmin && form.override,
+      });
+      notifyLocalMutation(res.data_version);
+      setResult(res);
+      toast.success(`Booking manual ${res.kode_booking} berhasil dibuat!`);
+    } catch (err) {
+      toast.error(err.message || 'Gagal membuat booking manual.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (result) {
+    return (
+      <div className="mx-auto max-w-2xl rounded-3xl border border-slate-200 bg-white p-6 shadow-soft dark:border-navy-800 dark:bg-navy-900 sm:p-8">
+        <BookingSuccessCard
+          result={result}
+          onClose={() => {
+            setResult(null);
+            setForm((p) => ({ ...p, nama_pemesan: '', asal_instansi: '', keterangan: '', no_hp: '', catatan_admin: '', override: false }));
+          }}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div>
+        <h2 className="flex items-center gap-2 text-xl font-extrabold text-navy-950 dark:text-white">
+          <CalendarPlus className="h-5 w-5 text-emerald-500" />
+          Buat Booking Manual Atas Nama Pemesan
+        </h2>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Tetap melewati validasi anti-bentrok &amp; masa toleransi ({toleransi} menit). Kode Booking
+          &amp; PIN Checkout otomatis dibuat untuk diberikan ke pemesan.
+        </p>
+      </div>
+
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-4 rounded-3xl border border-slate-200/90 bg-white p-6 shadow-soft dark:border-navy-800 dark:bg-navy-900"
+      >
+        {conflict.conflict && (
+          <div className="flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-900 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+            <div>
+              <p className="font-bold">Jadwal Bentrok Terdeteksi!</p>
+              <p className="mt-0.5">{conflict.reason}</p>
+            </div>
+          </div>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              Pilih Ruangan *
+            </label>
+            <select
+              required
+              value={effectiveRoomId}
+              onChange={(e) => setForm({ ...form, room_id: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+            >
+              {rooms.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.nama} (Maks. {r.kapasitas} org)
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              Status Awal
+            </label>
+            <select
+              value={form.status}
+              onChange={(e) => setForm({ ...form, status: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+            >
+              <option value="approved">Langsung Disetujui (Approved)</option>
+              <option value="pending">Pending</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              Nama Lengkap Pemesan *
+            </label>
+            <input
+              type="text"
+              required
+              value={form.nama_pemesan}
+              onChange={(e) => setForm({ ...form, nama_pemesan: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              Asal / Instansi *
+            </label>
+            <input
+              type="text"
+              required
+              value={form.asal_instansi}
+              onChange={(e) => setForm({ ...form, asal_instansi: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+            />
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              Keperluan *
+            </label>
+            <select
+              value={form.keperluan}
+              onChange={(e) => setForm({ ...form, keperluan: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+            >
+              {KEPERLUAN_OPTIONS.map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              Jumlah Orang *
+            </label>
+            <input
+              type="number"
+              min={1}
+              required
+              value={form.jumlah_orang}
+              onChange={(e) => setForm({ ...form, jumlah_orang: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              No. HP / WhatsApp
+            </label>
+            <input
+              type="tel"
+              value={form.no_hp}
+              onChange={(e) => setForm({ ...form, no_hp: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+            />
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              Tanggal *
+            </label>
+            <input
+              type="date"
+              required
+              value={form.tanggal}
+              onChange={(e) => setForm({ ...form, tanggal: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              Jam Mulai *
+            </label>
+            <select
+              value={form.jam_mulai}
+              onChange={(e) => setForm({ ...form, jam_mulai: e.target.value })}
+              className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+            >
+              {timeOptions.slice(0, -1).map((t) => (
+                <option key={t} value={t}>
+                  {t} WIB
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              Estimasi Selesai *
+            </label>
+            <select
+              value={form.jam_selesai}
+              onChange={(e) => setForm({ ...form, jam_selesai: e.target.value })}
+              className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+            >
+              {timeOptions
+                .filter((t) => timeToMinutes(t) > timeToMinutes(form.jam_mulai))
+                .map((t) => (
+                  <option key={t} value={t}>
+                    {t} WIB
+                  </option>
+                ))}
+            </select>
+          </div>
+        </div>
+
+        <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600 dark:bg-navy-950/60 dark:text-slate-300">
+          Ruangan akan diblokir dari <strong>{form.jam_mulai}</strong> hingga{' '}
+          <strong>{blockUntil} WIB</strong> (termasuk toleransi {toleransi} menit).
+        </p>
+
+        <div>
+          <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+            Keterangan Acara
+          </label>
+          <input
+            type="text"
+            value={form.keterangan}
+            onChange={(e) => setForm({ ...form, keterangan: e.target.value })}
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+            Catatan Admin {form.override && <span className="text-rose-500">(Wajib untuk Override)</span>}
+          </label>
+          <input
+            type="text"
+            required={form.override}
+            value={form.catatan_admin}
+            onChange={(e) => setForm({ ...form, catatan_admin: e.target.value })}
+            placeholder="Catatan internal atau alasan override..."
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+          />
+        </div>
+
+        {isSuperAdmin && (
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs font-semibold text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+            <input
+              type="checkbox"
+              checked={form.override}
+              onChange={(e) => setForm({ ...form, override: e.target.checked })}
+              className="mt-0.5 h-4 w-4 rounded text-amber-600"
+            />
+            <span className="flex items-start gap-1.5">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <span>
+                <strong>Mode Override (Booking Paksa — Khusus Super Admin):</strong> Melewati
+                pengecekan bentrok/kapasitas untuk keperluan darurat dan dicatat penuh di Log
+                Aktivitas.
+              </span>
+            </span>
+          </label>
+        )}
+
+        <div className="flex justify-end pt-2">
+          <button
+            type="submit"
+            disabled={submitting || (conflict.conflict && !(isSuperAdmin && form.override))}
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-extrabold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            Simpan &amp; Buat Booking
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

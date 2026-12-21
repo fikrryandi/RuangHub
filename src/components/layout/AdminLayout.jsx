@@ -1,0 +1,429 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import {
+  Menu,
+  Bell,
+  Sun,
+  Moon,
+  LogOut,
+  ChevronDown,
+  Volume2,
+  VolumeX,
+  AlertTriangle,
+  Clock,
+  ExternalLink,
+} from 'lucide-react';
+import { Sidebar } from './Sidebar';
+import { RealtimeClock } from '../common/RealtimeClock';
+import { LiveIndicator } from '../common/LiveIndicator';
+import { useAuth } from '../../contexts/AuthContext';
+import { useTheme } from '../../contexts/ThemeContext';
+import { useToast } from '../../contexts/ToastContext';
+import { useLiveData } from '../../hooks/useLiveData';
+import { api } from '../../services/api';
+import {
+  isNotificationSoundEnabled,
+  playNotificationChime,
+  setNotificationSoundEnabled,
+} from '../../utils/sound';
+
+const SIDEBAR_OPEN_KEY = 'ruanghub_sidebar_desktop_open';
+const SIDEBAR_COMPACT_KEY = 'ruanghub_sidebar_compact';
+
+const PAGE_TITLES = {
+  '/admin': 'Dashboard',
+  '/admin/bookings': 'Manajemen Booking',
+  '/admin/sedang-dipakai': 'Ruangan Sedang Dipakai',
+  '/admin/kalender': 'Kalender Jadwal',
+  '/admin/ruangan': 'Kelola Ruangan',
+  '/admin/buat-booking': 'Buat Booking Manual',
+  '/admin/kelola-admin': 'Kelola Akun Admin',
+  '/admin/laporan': 'Statistik & Laporan',
+  '/admin/log': 'Log Aktivitas Live',
+  '/admin/pengaturan': 'Pengaturan Sistem',
+};
+
+export function AdminLayout() {
+  const { user, isSuperAdmin, logout } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
+  const { toast } = useToast();
+  const { apiConfigured, syncServerTime } = useLiveData();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const [desktopOpen, setDesktopOpen] = useState(() => {
+    try {
+      const saved = localStorage.getItem(SIDEBAR_OPEN_KEY);
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [compactMode, setCompactMode] = useState(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_COMPACT_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(() => isNotificationSoundEnabled());
+
+  const notifRef = useRef(null);
+  const profileRef = useRef(null);
+  const knownBookingIdsRef = useRef(null);
+  const alertedWarningsRef = useRef(new Set());
+
+  // Query ringkasan dashboard live untuk badge header, sidebar, & toast booking baru
+  const dashboardQuery = useQuery({
+    queryKey: ['admin-dashboard'],
+    queryFn: async () => {
+      const start = Date.now();
+      const data = await api.getAdminDashboard();
+      if (data.server_timestamp_ms) {
+        syncServerTime(data.server_timestamp_ms, Date.now() - start);
+      }
+      return data;
+    },
+    enabled: apiConfigured,
+    staleTime: 1000 * 60 * 5,
+    placeholderData: (prev) => prev,
+  });
+
+  const stats = dashboardQuery.data?.stats || {};
+  const recentBookings = dashboardQuery.data?.recent_bookings || [];
+  const overdueBookings = dashboardQuery.data?.overdue_bookings || [];
+  const nextWarnings = dashboardQuery.data?.next_booking_warnings || [];
+  const settings = dashboardQuery.data?.settings || {};
+
+  // Deteksi booking baru masuk & peringatan ruangan belum checkout saat ada booking berikutnya
+  useEffect(() => {
+    if (!recentBookings.length) return;
+    if (knownBookingIdsRef.current === null) {
+      knownBookingIdsRef.current = new Set(recentBookings.map((b) => b.id));
+      return;
+    }
+    const newlyArrived = recentBookings.filter(
+      (b) => !knownBookingIdsRef.current.has(b.id) && b.status === 'pending'
+    );
+    if (newlyArrived.length > 0) {
+      newlyArrived.forEach((b) => {
+        knownBookingIdsRef.current.add(b.id);
+        toast.info(
+          `Booking baru dari ${b.nama_pemesan} - ${b.asal_instansi} (${b.room_name})`,
+          'Permintaan Booking Baru'
+        );
+      });
+      playNotificationChime('new_booking');
+    } else {
+      recentBookings.forEach((b) => knownBookingIdsRef.current.add(b.id));
+    }
+  }, [recentBookings, toast]);
+
+  useEffect(() => {
+    nextWarnings.forEach((w) => {
+      const key = `${w.booking_id}:${w.message}`;
+      if (!alertedWarningsRef.current.has(key)) {
+        alertedWarningsRef.current.add(key);
+        toast.warning(w.message, 'Peringatan Checkout Ruangan');
+        playNotificationChime('warning');
+      }
+    });
+  }, [nextWarnings, toast]);
+
+  useEffect(() => {
+    const handleOutside = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) setNotifOpen(false);
+      if (profileRef.current && !profileRef.current.contains(e.target)) setProfileOpen(false);
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        setNotifOpen(false);
+        setProfileOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, []);
+
+  const handleToggleSidebar = () => {
+    if (window.innerWidth < 1024) {
+      setMobileOpen((v) => !v);
+    } else {
+      setDesktopOpen((prev) => {
+        const next = !prev;
+        try {
+          localStorage.setItem(SIDEBAR_OPEN_KEY, String(next));
+        } catch {
+          // Abaikan
+        }
+        return next;
+      });
+    }
+  };
+
+  const handleToggleCompact = () => {
+    setCompactMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_COMPACT_KEY, String(next));
+      } catch {
+        // Abaikan
+      }
+      return next;
+    });
+  };
+
+  const handleToggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    setNotificationSoundEnabled(next);
+    toast.info(next ? 'Suara notifikasi diaktifkan.' : 'Suara notifikasi dimatikan.');
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    toast.info('Anda telah keluar dari panel admin RuangHub.');
+    navigate('/admin/login', { replace: true });
+  };
+
+  const pageTitle = useMemo(() => {
+    return PAGE_TITLES[location.pathname] || 'Panel Admin RuangHub';
+  }, [location.pathname]);
+
+  const totalNotifCount = (stats.pending || 0) + (stats.overdue_rooms || 0) + (stats.no_show_action || 0);
+
+  return (
+    <div className="flex min-h-screen bg-slate-50 dark:bg-navy-950">
+      <Sidebar
+        isSuperAdmin={isSuperAdmin}
+        desktopOpen={desktopOpen}
+        compactMode={compactMode}
+        onToggleCompact={handleToggleCompact}
+        mobileOpen={mobileOpen}
+        onCloseMobile={() => setMobileOpen(false)}
+        pendingCount={stats.pending || 0}
+        activeRoomsCount={stats.active_rooms || 0}
+        overdueCount={stats.overdue_rooms || 0}
+        logoUrl={settings.logo_url}
+      />
+
+      <div className="flex min-w-0 flex-1 flex-col transition-all duration-300">
+        {/* Sticky Admin Topbar */}
+        <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-md dark:border-navy-800 dark:bg-navy-950/95">
+          <div className="flex h-16 items-center justify-between gap-2 px-3 sm:px-5 lg:px-6">
+            {/* Kiri: Tombol Hamburger + Judul Halaman Aktif */}
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+              <button
+                type="button"
+                onClick={handleToggleSidebar}
+                aria-label="Tampilkan atau sembunyikan sidebar navigasi"
+                aria-expanded={window.innerWidth < 1024 ? mobileOpen : desktopOpen}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-100 hover:text-navy-950 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-200 dark:hover:bg-navy-800"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+
+              <div className="min-w-0">
+                <h1 className="truncate text-sm font-extrabold text-navy-950 dark:text-white sm:text-base">
+                  {pageTitle}
+                </h1>
+                <p className="hidden truncate text-[11px] text-slate-500 dark:text-slate-400 xl:block">
+                  RuangHub • Panel {isSuperAdmin ? 'Super Admin' : 'Admin'}
+                </p>
+              </div>
+            </div>
+
+            {/* Kanan: Jam Realtime + LIVE + Notifikasi + Dark Mode + Profil */}
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <RealtimeClock className="hidden sm:inline-flex" />
+              <LiveIndicator />
+
+              {/* Notifikasi Pending & Overdue */}
+              <div ref={notifRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((v) => !v)}
+                  aria-label={`Notifikasi admin (${totalNotifCount} butuh perhatian)`}
+                  aria-expanded={notifOpen}
+                  className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-navy-800"
+                >
+                  <Bell className="h-4 w-4" />
+                  {totalNotifCount > 0 && (
+                    <span className="tabular-nums absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                      {totalNotifCount > 99 ? '99+' : totalNotifCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[90vw] rounded-2xl border border-slate-200 bg-white p-4 shadow-elevated dark:border-navy-700 dark:bg-navy-900">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-navy-800">
+                      <span className="text-sm font-bold text-slate-900 dark:text-white">
+                        Notifikasi Live
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleToggleSound}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-navy-800"
+                        title="Atur bunyi notifikasi"
+                      >
+                        {soundEnabled ? (
+                          <>
+                            <Volume2 className="h-3.5 w-3.5 text-emerald-500" /> Bunyi Aktif
+                          </>
+                        ) : (
+                          <>
+                            <VolumeX className="h-3.5 w-3.5 text-slate-400" /> Senyap
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    <div className="mt-3 space-y-2.5 max-h-72 overflow-y-auto">
+                      {stats.pending > 0 && (
+                        <Link
+                          to="/admin/bookings?status=pending"
+                          onClick={() => setNotifOpen(false)}
+                          className="flex items-start gap-2.5 rounded-xl bg-amber-50 p-2.5 text-xs text-amber-900 transition hover:bg-amber-100 dark:bg-amber-500/10 dark:text-amber-200"
+                        >
+                          <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                          <div>
+                            <p className="font-bold">{stats.pending} Booking Menunggu Persetujuan</p>
+                            <p className="text-[11px] opacity-80">Klik untuk meninjau permintaan masuk.</p>
+                          </div>
+                        </Link>
+                      )}
+
+                      {overdueBookings.map((item) => (
+                        <Link
+                          key={item.id}
+                          to="/admin/sedang-dipakai"
+                          onClick={() => setNotifOpen(false)}
+                          className="flex items-start gap-2.5 rounded-xl bg-rose-50 p-2.5 text-xs text-rose-900 transition hover:bg-rose-100 dark:bg-rose-500/10 dark:text-rose-200"
+                        >
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+                          <div>
+                            <p className="font-bold">{item.room_name} Melewati Estimasi</p>
+                            <p className="text-[11px] opacity-85">
+                              {item.nama_pemesan} belum checkout (estimasi {item.jam_selesai} WIB).
+                            </p>
+                          </div>
+                        </Link>
+                      ))}
+
+                      {stats.no_show_action > 0 && (
+                        <Link
+                          to="/admin/bookings?status=approved"
+                          onClick={() => setNotifOpen(false)}
+                          className="flex items-start gap-2.5 rounded-xl bg-orange-50 p-2.5 text-xs text-orange-900 transition hover:bg-orange-100 dark:bg-orange-500/10 dark:text-orange-200"
+                        >
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" />
+                          <div>
+                            <p className="font-bold">{stats.no_show_action} Booking Belum Check-in</p>
+                            <p className="text-[11px] opacity-85">
+                              Melewati batas waktu check-in. Perlu tindakan admin.
+                            </p>
+                          </div>
+                        </Link>
+                      )}
+
+                      {totalNotifCount === 0 && (
+                        <p className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+                          Semua operasional ruangan berjalan lancar. Tidak ada peringatan aktif.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Dark Mode Toggle */}
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={isDark ? 'Mode terang' : 'Mode gelap'}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-navy-800"
+              >
+                {isDark ? <Sun className="h-4 w-4 text-gold-400" /> : <Moon className="h-4 w-4" />}
+              </button>
+
+              {/* Profile Menu */}
+              <div ref={profileRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen((v) => !v)}
+                  aria-expanded={profileOpen}
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white py-1 pl-1.5 pr-2.5 text-left transition hover:bg-slate-50 dark:border-navy-700 dark:bg-navy-900 dark:hover:bg-navy-800"
+                >
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-navy-900 text-xs font-bold text-gold-300 dark:bg-emerald-600 dark:text-white">
+                    {(user?.nama || 'A').slice(0, 1).toUpperCase()}
+                  </div>
+                  <div className="hidden md:block leading-tight">
+                    <p className="max-w-[110px] truncate text-xs font-bold text-slate-900 dark:text-white">
+                      {user?.nama || 'Admin'}
+                    </p>
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
+                      {user?.role === 'superadmin' ? 'Super Admin' : 'Admin'}
+                    </p>
+                  </div>
+                  <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                </button>
+
+                {profileOpen && (
+                  <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-elevated dark:border-navy-700 dark:bg-navy-900">
+                    <div className="border-b border-slate-100 px-3 py-2 dark:border-navy-800">
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">{user?.nama}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">@{user?.username}</p>
+                      <span className="mt-1 inline-block rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                        {user?.role}
+                      </span>
+                    </div>
+                    <div className="mt-1 space-y-0.5">
+                      <Link
+                        to="/"
+                        onClick={() => setProfileOpen(false)}
+                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-800"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        Lihat Sisi Publik
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                      >
+                        <LogOut className="h-3.5 w-3.5" />
+                        Keluar (Logout)
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Jam realtime mobile di bar tipis agar tetap terlihat di layar HP */}
+          <div className="flex items-center justify-between border-t border-slate-100 px-3 py-1.5 dark:border-navy-800 sm:hidden">
+            <RealtimeClock className="border-none bg-transparent px-0 py-0 text-[11px]" />
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              {user?.role === 'superadmin' ? 'Super Admin' : 'Admin'}
+            </span>
+          </div>
+        </header>
+
+        {/* Konten Utama Halaman Admin */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+          <Outlet context={{ dashboardQuery }} />
+        </main>
+      </div>
+    </div>
+  );
+}

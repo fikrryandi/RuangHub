@@ -1,0 +1,86 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    @apply bg-slate-50 text-slate-900 dark:bg-navy-950 dark:text-slate-100;
+  }
+
+  /* Mencegah angka jam atau timer berkedip/bergeser saat berubah tiap detik */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer utilities {
+  /* Pola arsir untuk masa toleransi pada jadwal/kalender */
+  .bg-tolerance-hatch {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      rgba(229, 173, 46, 0.22),
+      rgba(229, 173, 46, 0.22) 6px,
+      rgba(229, 173, 46, 0.08) 6px,
+      rgba(229, 173, 46, 0.08) 12px
+    );
+  }
+
+  .dark .bg-tolerance-hatch {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      rgba(229, 173, 46, 0.3),
+      rgba(229, 173, 46, 0.3) 6px,
+      rgba(229, 173, 46, 0.1) 6px,
+      rgba(229, 173, 46, 0.1) 12px
+    );
+  }
+
+  /* Highlight sesaat untuk booking baru masuk di tabel admin */
+  .animate-new-row {
+    animation: newRowFlash 3.5s ease-out;
+  }
+}
+
+@keyframes newRowFlash {
+  0% {
+    background-color: rgba(16, 185, 129, 0.28);
+  }
+  40% {
+    background-color: rgba(16, 185, 129, 0.18);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+/* Hormati preferensi pengguna untuk mengurangi animasi */
+@media (prefers-reduced-motion: reduce) {
+  .animate-ping,
+  .animate-pulse,
+  .animate-spin,
+  .animate-new-row {
+    animation: none !important;
+  }
+}
+
+/* Scrollbar halus */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-slate-300/80 dark:bg-navy-700/80;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-slate-400 dark:bg-navy-600;
+}

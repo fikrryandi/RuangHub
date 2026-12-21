@@ -1,0 +1,1097 @@
+/**
+ * ============================================================================
+ * RUANGHUB — BookingService.gs
+ * Layanan booking publik & manual admin, validasi anti-bentrok & masa toleransi,
+ * LockService anti race-condition, check-in, checkout, tidak hadir, dan perpanjang.
+ * ============================================================================
+ */
+
+var BOOKING_PLAIN_TEXT_COLS = [1, 2, 3, 4, 9, 10, 11, 12, 13, 15, 16, 17, 21, 22];
+
+function handleGetAvailability(params) {
+  var roomId = String(params.room_id || '').trim();
+  var tanggal = String(params.tanggal || '').trim() || formatWibDate(new Date());
+  var settings = getSettingsMap();
+  var rooms = getAllRooms();
+  var room = findById(rooms, roomId);
+  if (!room) {
+    return { ok: false, error: 'Ruangan tidak ditemukan.' };
+  }
+
+  var allBookings = getAllBookings();
+  var bookings = allBookings.filter(function (b) {
+    return (
+      b.room_id === roomId &&
+      BLOCKING_STATUSES.indexOf(b.status) !== -1 &&
+      (b.tanggal === tanggal || b.status === 'berlangsung')
+    );
+  });
+
+  var activeOngoing = null;
+  for (var i = 0; i < bookings.length; i++) {
+    if (bookings[i].status === 'berlangsung') {
+      activeOngoing = sanitizePublicBooking(bookings[i]);
+      break;
+    }
+  }
+
+  return {
+    ok: true,
+    data_version: getDataVersion(),
+    server_time: new Date().toISOString(),
+    tanggal: tanggal,
+    room: room,
+    settings: getPublicSettingsMap(),
+    bookings: bookings.map(sanitizePublicBooking),
+    active_ongoing: activeOngoing,
+    open_slots: findAvailableSlotSuggestions(roomId, tanggal, 60, settings, allBookings),
+  };
+}
+
+function handleCheckStatus(params) {
+  var kode = String(params.kode_booking || '').trim().toUpperCase();
+  var nama = String(params.nama || '').trim().toLowerCase();
+  var tanggal = String(params.tanggal || '').trim();
+
+  if (!kode && (!nama || !tanggal)) {
+    return {
+      ok: false,
+      error: 'Masukkan Kode Booking, atau kombinasi Nama Pemesan dan Tanggal.',
+    };
+  }
+
+  var allBookings = getAllBookings();
+  var roomsMap = indexRoomsById(getAllRooms());
+  var settings = getSettingsMap();
+  var now = new Date();
+
+  var matches = allBookings.filter(function (b) {
+    if (kode) {
+      return String(b.kode_booking).toUpperCase() === kode;
+    }
+    return (
+      String(b.nama_pemesan).toLowerCase().indexOf(nama) !== -1 &&
+      String(b.tanggal) === tanggal
+    );
+  });
+
+  matches.sort(function (a, b) {
+    return String(b.created_at).localeCompare(String(a.created_at));
+  });
+
+  var results = matches.slice(0, 15).map(function (b) {
+    return enrichPublicStatusBooking(b, roomsMap, settings, now);
+  });
+
+  return {
+    ok: true,
+    data_version: getDataVersion(),
+    server_time: now.toISOString(),
+    server_timestamp_ms: now.getTime(),
+    bookings: results,
+  };
+}
+
+function handleCreateBooking(body, isAdminManual) {
+  var actorUser = null;
+  if (isAdminManual) {
+    actorUser = requireAuth(body.token, ['admin', 'superadmin']);
+  } else {
+    var rlKey = 'rl_pub_book_' + cleanKey(body.nama_pemesan || 'anon');
+    checkRateLimit(
+      rlKey,
+      10,
+      600,
+      'Terlalu banyak permintaan booking dalam waktu singkat. Coba lagi beberapa menit lagi.'
+    );
+  }
+
+  var roomId = String(body.room_id || '').trim();
+  var namaPemesan = sanitizeText(body.nama_pemesan, 120);
+  var asalInstansi = sanitizeText(body.asal_instansi, 150);
+  var keperluan = sanitizeText(body.keperluan, 80);
+  var keterangan = sanitizeText(body.keterangan || '', 400);
+  var noHp = sanitizePhone(body.no_hp || '');
+  var tanggal = String(body.tanggal || '').trim();
+  var jamMulai = normalizeTimeStr(body.jam_mulai);
+  var jamSelesai = normalizeTimeStr(body.jam_selesai);
+  var jumlahOrang = Number(body.jumlah_orang || 1);
+  var overrideFlag = Boolean(body.override) && actorUser && actorUser.role === 'superadmin';
+  var catatanAdmin = isAdminManual ? sanitizeText(body.catatan_admin || '', 300) : '';
+
+  if (
+    !roomId ||
+    !namaPemesan ||
+    !asalInstansi ||
+    !keperluan ||
+    !tanggal ||
+    !jamMulai ||
+    !jamSelesai
+  ) {
+    return {
+      ok: false,
+      error:
+        'Semua isian wajib (ruangan, nama, asal/instansi, keperluan, tanggal, jam mulai, dan estimasi selesai) harus diisi.',
+    };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
+    return { ok: false, error: 'Format tanggal tidak valid (gunakan YYYY-MM-DD).' };
+  }
+  if (overrideFlag && !catatanAdmin) {
+    return { ok: false, error: 'Catatan alasan wajib diisi untuk booking paksa (override).' };
+  }
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    return {
+      ok: false,
+      error: 'Server sedang sibuk memproses booking lain. Silakan coba sesaat lagi.',
+    };
+  }
+
+  try {
+    var settings = getSettingsMap();
+    var rooms = getAllRooms();
+    var room = findById(rooms, roomId);
+    if (!room) {
+      return { ok: false, error: 'Ruangan tidak ditemukan.' };
+    }
+    if (String(room.status).toLowerCase() !== 'aktif') {
+      return { ok: false, error: 'Ruangan sedang nonaktif dan tidak dapat dibooking.' };
+    }
+    if (isNaN(jumlahOrang) || jumlahOrang < 1) {
+      return { ok: false, error: 'Jumlah orang minimal 1 orang.' };
+    }
+    if (jumlahOrang > Number(room.kapasitas) && !overrideFlag) {
+      return {
+        ok: false,
+        error:
+          'Jumlah orang (' +
+          jumlahOrang +
+          ') melebihi kapasitas maksimal ruangan (' +
+          room.kapasitas +
+          ' orang).',
+      };
+    }
+
+    var startMin = timeToMinutes(jamMulai);
+    var endMin = timeToMinutes(jamSelesai);
+    var openMin = timeToMinutes(settings.jam_buka || '07:00');
+    var closeMin = timeToMinutes(settings.jam_tutup || '21:00');
+    var maxDurasiMin = Number(settings.max_durasi_jam || 8) * 60;
+    var toleransiMin = clampNumber(Number(settings.durasi_toleransi_menit || 30), 20, 30);
+
+    if (endMin <= startMin) {
+      return { ok: false, error: 'Estimasi jam selesai harus lebih besar dari jam mulai.' };
+    }
+    if (endMin - startMin < 15) {
+      return { ok: false, error: 'Durasi booking minimal 15 menit.' };
+    }
+    if (endMin - startMin > maxDurasiMin && !overrideFlag) {
+      return {
+        ok: false,
+        error: 'Durasi melebihi batas maksimal ' + maxDurasiMin / 60 + ' jam per booking.',
+      };
+    }
+    if ((startMin < openMin || endMin > closeMin) && !overrideFlag) {
+      return {
+        ok: false,
+        error:
+          'Jam booking harus berada dalam jam operasional (' +
+          settings.jam_buka +
+          ' - ' +
+          settings.jam_tutup +
+          ' WIB).',
+      };
+    }
+
+    var now = new Date();
+    var todayStr = formatWibDate(now);
+    var nowMin = getWibMinutesNow(now);
+    if (!overrideFlag) {
+      if (tanggal < todayStr) {
+        return { ok: false, error: 'Tidak dapat membooking tanggal yang sudah berlalu.' };
+      }
+      if (tanggal === todayStr && startMin < nowMin - 5) {
+        return {
+          ok: false,
+          error: 'Jam mulai yang dipilih sudah terlewat berdasarkan waktu server saat ini.',
+        };
+      }
+    }
+
+    var blockUntilMin = Math.min(endMin + toleransiMin, closeMin);
+    var jamBlokirSampai = minutesToTime(blockUntilMin);
+
+    var allBookings = getAllBookings();
+    if (!overrideFlag) {
+      var conflictCheck = checkBookingConflict({
+        roomId: roomId,
+        tanggal: tanggal,
+        startMin: startMin,
+        blockUntilMin: blockUntilMin,
+        allBookings: allBookings,
+        settings: settings,
+        now: now,
+        excludeBookingId: null,
+      });
+
+      if (conflictCheck.conflict) {
+        var suggestions = findAvailableSlotSuggestions(
+          roomId,
+          tanggal,
+          endMin - startMin,
+          settings,
+          allBookings
+        );
+        return {
+          ok: false,
+          code: 'SLOT_CONFLICT',
+          error: conflictCheck.reason,
+          suggestions: suggestions,
+        };
+      }
+    }
+
+    var id = 'BK-' + Utilities.getUuid().slice(0, 8).toUpperCase();
+    var kodeBooking = generateUniqueBookingCode(allBookings);
+    var plainPin = generateRandomPin(6);
+    var pinHash = hashSecret(plainPin);
+    var nowIso = now.toISOString();
+
+    var initialStatus = 'pending';
+    if (isAdminManual) {
+      initialStatus = body.status === 'pending' ? 'pending' : 'approved';
+    }
+
+    var rowData = [
+      id,
+      kodeBooking,
+      pinHash,
+      roomId,
+      escapeFormula(namaPemesan),
+      escapeFormula(asalInstansi),
+      escapeFormula(keperluan),
+      escapeFormula(keterangan),
+      escapeFormula(noHp),
+      tanggal,
+      jamMulai,
+      jamSelesai,
+      jamBlokirSampai,
+      jumlahOrang,
+      initialStatus,
+      '',
+      '',
+      '',
+      escapeFormula(overrideFlag ? '[OVERRIDE] ' + catatanAdmin : catatanAdmin),
+      isAdminManual ? 'admin' : 'public',
+      nowIso,
+      nowIso,
+    ];
+
+    var sheet = getSheet(SHEET_NAMES.BOOKINGS);
+    appendSafeRow(sheet, rowData, BOOKING_PLAIN_TEXT_COLS);
+
+    if (!isAdminManual) {
+      recordRateLimitHit('rl_pub_book_' + cleanKey(body.nama_pemesan || 'anon'), 600);
+    }
+
+    var logAction = overrideFlag
+      ? 'OVERRIDE_BOOKING'
+      : isAdminManual
+      ? 'CREATE_MANUAL_BOOKING'
+      : 'CREATE_BOOKING';
+    var actorLabel = actorUser ? actorUser.username : 'public:' + namaPemesan;
+    writeLog(
+      actorLabel,
+      logAction,
+      kodeBooking +
+        ' | ' +
+        room.nama +
+        ' | ' +
+        tanggal +
+        ' ' +
+        jamMulai +
+        '-' +
+        jamSelesai +
+        ' (blokir s/d ' +
+        jamBlokirSampai +
+        ')' +
+        (overrideFlag ? ' | OVERRIDE: ' + catatanAdmin : '')
+    );
+
+    var newVer = bumpDataVersion();
+
+    return {
+      ok: true,
+      data_version: newVer,
+      kode_booking: kodeBooking,
+      pin_checkout: plainPin,
+      booking: {
+        id: id,
+        kode_booking: kodeBooking,
+        room_id: roomId,
+        room_name: room.nama,
+        nama_pemesan: namaPemesan,
+        asal_instansi: asalInstansi,
+        keperluan: keperluan,
+        keterangan: keterangan,
+        tanggal: tanggal,
+        jam_mulai: jamMulai,
+        jam_selesai: jamSelesai,
+        jam_blokir_sampai: jamBlokirSampai,
+        jumlah_orang: jumlahOrang,
+        status: initialStatus,
+        toleransi_menit: toleransiMin,
+        created_at: nowIso,
+      },
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function checkBookingConflict(opts) {
+  var roomId = opts.roomId;
+  var tanggal = opts.tanggal;
+  var startMin = opts.startMin;
+  var blockUntilMin = opts.blockUntilMin;
+  var allBookings = opts.allBookings;
+  var settings = opts.settings;
+  var now = opts.now || new Date();
+  var excludeId = opts.excludeBookingId;
+
+  var todayStr = formatWibDate(now);
+  var closeMin = timeToMinutes(settings.jam_tutup || '21:00');
+
+  for (var i = 0; i < allBookings.length; i++) {
+    var b = allBookings[i];
+    if (b.room_id !== roomId) continue;
+    if (excludeId && b.id === excludeId) continue;
+    if (BLOCKING_STATUSES.indexOf(b.status) === -1) continue;
+
+    if (b.status === 'berlangsung') {
+      if (b.tanggal === tanggal) {
+        var ongoingStart = timeToMinutes(b.jam_mulai);
+        if (blockUntilMin > ongoingStart) {
+          return {
+            conflict: true,
+            reason:
+              'Ruangan sedang digunakan oleh ' +
+              b.nama_pemesan +
+              ' (' +
+              b.asal_instansi +
+              ') sejak ' +
+              b.jam_mulai +
+              ' dan belum checkout (estimasi selesai ' +
+              b.jam_selesai +
+              ' WIB). Ruangan baru bisa dibooking setelah checkout.',
+          };
+        }
+      } else if (tanggal === todayStr && b.tanggal < todayStr) {
+        return {
+          conflict: true,
+          reason:
+            'Ruangan masih berstatus digunakan sejak ' +
+            b.tanggal +
+            ' oleh ' +
+            b.nama_pemesan +
+            ' dan belum checkout.',
+        };
+      }
+      continue;
+    }
+
+    if (b.tanggal !== tanggal) continue;
+
+    var oldStart = timeToMinutes(b.jam_mulai);
+    var oldBlockEnd = Math.min(
+      timeToMinutes(b.jam_blokir_sampai || b.jam_selesai),
+      closeMin
+    );
+
+    if (startMin < oldBlockEnd && blockUntilMin > oldStart) {
+      return {
+        conflict: true,
+        reason:
+          'Jadwal bentrok dengan booking lain (' +
+          b.jam_mulai +
+          ' - ' +
+          b.jam_selesai +
+          ' WIB, termasuk masa toleransi hingga ' +
+          (b.jam_blokir_sampai || b.jam_selesai) +
+          ' WIB).',
+      };
+    }
+  }
+
+  return { conflict: false };
+}
+
+function findAvailableSlotSuggestions(roomId, tanggal, durationMin, settings, allBookings) {
+  var openMin = timeToMinutes(settings.jam_buka || '07:00');
+  var closeMin = timeToMinutes(settings.jam_tutup || '21:00');
+  var toleransiMin = clampNumber(Number(settings.durasi_toleransi_menit || 30), 20, 30);
+  var now = new Date();
+  var todayStr = formatWibDate(now);
+  var nowMin = getWibMinutesNow(now);
+
+  var minStart = openMin;
+  if (tanggal === todayStr) {
+    minStart = Math.max(openMin, Math.ceil(nowMin / 30) * 30);
+  }
+
+  var suggestions = [];
+  for (var candStart = minStart; candStart + durationMin <= closeMin; candStart += 30) {
+    var candEnd = candStart + durationMin;
+    var candBlock = Math.min(candEnd + toleransiMin, closeMin);
+    var res = checkBookingConflict({
+      roomId: roomId,
+      tanggal: tanggal,
+      startMin: candStart,
+      blockUntilMin: candBlock,
+      allBookings: allBookings,
+      settings: settings,
+      now: now,
+      excludeBookingId: null,
+    });
+    if (!res.conflict) {
+      suggestions.push({
+        jam_mulai: minutesToTime(candStart),
+        jam_selesai: minutesToTime(candEnd),
+        jam_blokir_sampai: minutesToTime(candBlock),
+      });
+      if (suggestions.length >= 4) break;
+    }
+  }
+  return suggestions;
+}
+
+// ============================================================================
+// CHECK-IN, CHECKOUT & TIDAK HADIR
+// ============================================================================
+
+function handlePublicCheckin(body) {
+  var kode = String(body.kode_booking || '').trim().toUpperCase();
+  var pin = String(body.pin || '').trim();
+  if (!kode || !pin) {
+    return { ok: false, error: 'Kode booking dan PIN checkout wajib diisi.' };
+  }
+
+  checkRateLimit(
+    'rl_pin_' + kode,
+    5,
+    900,
+    'Terlalu banyak percobaan PIN salah untuk kode ini. Silakan tunggu 15 menit atau hubungi admin.'
+  );
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    return { ok: false, error: 'Server sibuk, coba beberapa detik lagi.' };
+  }
+
+  try {
+    var found = findBookingRowByCode(kode);
+    if (!found) {
+      recordRateLimitHit('rl_pin_' + kode, 900);
+      return { ok: false, error: 'Kode booking tidak ditemukan.' };
+    }
+    var b = found.booking;
+    if (!verifySecret(pin, b.pin_checkout)) {
+      recordRateLimitHit('rl_pin_' + kode, 900);
+      writeLog('public:' + kode, 'CHECKIN_PIN_FAILED', 'Percobaan PIN salah saat check-in.');
+      return { ok: false, error: 'PIN tidak cocok. Periksa kembali PIN checkout Anda.' };
+    }
+    if (b.status !== 'approved') {
+      return {
+        ok: false,
+        error:
+          'Check-in hanya dapat dilakukan pada booking berstatus Disetujui (status saat ini: ' +
+          b.status +
+          ').',
+      };
+    }
+
+    var now = new Date();
+    var todayStr = formatWibDate(now);
+    var nowMin = getWibMinutesNow(now);
+    var startMin = timeToMinutes(b.jam_mulai);
+
+    if (b.tanggal > todayStr) {
+      return { ok: false, error: 'Belum waktunya check-in. Tanggal booking adalah ' + b.tanggal + '.' };
+    }
+    if (b.tanggal === todayStr && nowMin < startMin - 15) {
+      return {
+        ok: false,
+        error:
+          'Check-in baru dapat dilakukan mulai 15 menit sebelum jadwal (' +
+          minutesToTime(Math.max(0, startMin - 15)) +
+          ' WIB).',
+      };
+    }
+
+    var ongoingSameRoom = findOngoingBookingInRoom(b.room_id, b.id);
+    if (ongoingSameRoom) {
+      return {
+        ok: false,
+        error:
+          'Ruangan masih digunakan oleh ' +
+          ongoingSameRoom.nama_pemesan +
+          ' yang belum checkout. Mohon hubungi admin untuk tindak lanjut.',
+      };
+    }
+
+    var nowIso = now.toISOString();
+    updateBookingFieldsByRow(found.rowIndex, {
+      status: 'berlangsung',
+      checkin_at: nowIso,
+      updated_at: nowIso,
+    });
+
+    clearRateLimit('rl_pin_' + kode);
+    writeLog('public:' + b.nama_pemesan, 'CHECKIN_PUBLIC', kode + ' berhasil check-in.');
+    var newVer = bumpDataVersion();
+
+    return {
+      ok: true,
+      data_version: newVer,
+      message: 'Check-in berhasil! Selamat menggunakan ruangan. Jangan lupa checkout setelah selesai.',
+      checkin_at: nowIso,
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handlePublicCheckout(body) {
+  var kode = String(body.kode_booking || '').trim().toUpperCase();
+  var pin = String(body.pin || '').trim();
+  if (!kode || !pin) {
+    return { ok: false, error: 'Kode booking dan PIN checkout wajib diisi.' };
+  }
+
+  checkRateLimit(
+    'rl_pin_' + kode,
+    5,
+    900,
+    'Terlalu banyak percobaan PIN salah. Silakan tunggu 15 menit atau hubungi admin.'
+  );
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    return { ok: false, error: 'Server sibuk, coba beberapa detik lagi.' };
+  }
+
+  try {
+    var found = findBookingRowByCode(kode);
+    if (!found) {
+      recordRateLimitHit('rl_pin_' + kode, 900);
+      return { ok: false, error: 'Kode booking tidak ditemukan.' };
+    }
+    var b = found.booking;
+    if (!verifySecret(pin, b.pin_checkout)) {
+      recordRateLimitHit('rl_pin_' + kode, 900);
+      writeLog('public:' + kode, 'CHECKOUT_PIN_FAILED', 'Percobaan PIN salah saat checkout.');
+      return { ok: false, error: 'PIN tidak cocok. Periksa kembali PIN checkout Anda.' };
+    }
+    if (b.status === 'selesai') {
+      return { ok: false, error: 'Booking ini sudah di-checkout sebelumnya.' };
+    }
+    if (b.status !== 'berlangsung') {
+      return {
+        ok: false,
+        error:
+          'Checkout hanya dapat dilakukan pada booking yang sedang berlangsung (status saat ini: ' +
+          b.status +
+          ').',
+      };
+    }
+
+    var nowIso = new Date().toISOString();
+    updateBookingFieldsByRow(found.rowIndex, {
+      status: 'selesai',
+      checkout_at: nowIso,
+      checkout_oleh: 'pemesan',
+      updated_at: nowIso,
+    });
+
+    clearRateLimit('rl_pin_' + kode);
+    writeLog(
+      'public:' + b.nama_pemesan,
+      'CHECKOUT_PUBLIC',
+      kode + ' selesai & checkout oleh pemesan. Ruangan langsung tersedia.'
+    );
+    var newVer = bumpDataVersion();
+
+    return {
+      ok: true,
+      data_version: newVer,
+      message:
+        'Checkout berhasil! Terima kasih telah menggunakan RuangHub. Ruangan kini langsung tersedia kembali.',
+      checkout_at: nowIso,
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleAdminCheckin(body) {
+  var user = requireAuth(body.token, ['admin', 'superadmin']);
+  var bookingId = String(body.booking_id || '').trim();
+  if (!bookingId) return { ok: false, error: 'booking_id wajib diisi.' };
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { ok: false, error: 'Server sibuk.' };
+
+  try {
+    var found = findBookingRowById(bookingId);
+    if (!found) return { ok: false, error: 'Booking tidak ditemukan.' };
+    var b = found.booking;
+    if (b.status !== 'approved') {
+      return { ok: false, error: 'Hanya booking berstatus Disetujui yang dapat di-check-in.' };
+    }
+
+    var ongoingSameRoom = findOngoingBookingInRoom(b.room_id, b.id);
+    if (ongoingSameRoom) {
+      return {
+        ok: false,
+        error:
+          'Ruangan masih digunakan oleh ' +
+          ongoingSameRoom.nama_pemesan +
+          ' (' +
+          ongoingSameRoom.kode_booking +
+          '). Lakukan checkout pada pemakai sebelumnya terlebih dahulu.',
+      };
+    }
+
+    var nowIso = new Date().toISOString();
+    updateBookingFieldsByRow(found.rowIndex, {
+      status: 'berlangsung',
+      checkin_at: nowIso,
+      updated_at: nowIso,
+    });
+
+    writeLog(
+      user.username,
+      'CHECKIN_ADMIN',
+      b.kode_booking + ' di-check-in atas nama pemesan oleh ' + user.role + '.'
+    );
+    var newVer = bumpDataVersion();
+    return { ok: true, data_version: newVer, checkin_at: nowIso };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleAdminCheckout(body) {
+  var user = requireAuth(body.token, ['admin', 'superadmin']);
+  var bookingId = String(body.booking_id || '').trim();
+  var alasan = sanitizeText(body.alasan || 'Checkout oleh admin', 300);
+  if (!bookingId) return { ok: false, error: 'booking_id wajib diisi.' };
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { ok: false, error: 'Server sibuk.' };
+
+  try {
+    var found = findBookingRowById(bookingId);
+    if (!found) return { ok: false, error: 'Booking tidak ditemukan.' };
+    var b = found.booking;
+    if (b.status !== 'berlangsung') {
+      return { ok: false, error: 'Hanya booking yang sedang berlangsung yang dapat di-checkout.' };
+    }
+
+    var nowIso = new Date().toISOString();
+    var existingNote = b.catatan_admin ? b.catatan_admin + ' | ' : '';
+    updateBookingFieldsByRow(found.rowIndex, {
+      status: 'selesai',
+      checkout_at: nowIso,
+      checkout_oleh: user.role,
+      catatan_admin: escapeFormula(
+        existingNote + 'Checkout paksa (' + user.username + '): ' + alasan
+      ),
+      updated_at: nowIso,
+    });
+
+    writeLog(
+      user.username,
+      'CHECKOUT_ADMIN',
+      b.kode_booking + ' di-checkout paksa oleh ' + user.role + '. Alasan: ' + alasan
+    );
+    var newVer = bumpDataVersion();
+    return { ok: true, data_version: newVer, checkout_at: nowIso };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleMarkNoShow(body) {
+  var user = requireAuth(body.token, ['admin', 'superadmin']);
+  var bookingId = String(body.booking_id || '').trim();
+  var catatan = sanitizeText(body.catatan || 'Pemesan tidak hadir melewati batas waktu check-in', 300);
+  if (!bookingId) return { ok: false, error: 'booking_id wajib diisi.' };
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { ok: false, error: 'Server sibuk.' };
+
+  try {
+    var found = findBookingRowById(bookingId);
+    if (!found) return { ok: false, error: 'Booking tidak ditemukan.' };
+    var b = found.booking;
+    if (b.status !== 'approved') {
+      return { ok: false, error: 'Hanya booking berstatus Disetujui yang dapat ditandai Tidak Hadir.' };
+    }
+
+    var nowIso = new Date().toISOString();
+    updateBookingFieldsByRow(found.rowIndex, {
+      status: 'tidak_hadir',
+      catatan_admin: escapeFormula(catatan),
+      updated_at: nowIso,
+    });
+
+    writeLog(
+      user.username,
+      'MARK_NO_SHOW',
+      b.kode_booking + ' ditandai tidak_hadir. Slot dilepas. Catatan: ' + catatan
+    );
+    var newVer = bumpDataVersion();
+    return { ok: true, data_version: newVer };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// ============================================================================
+// ADMIN BOOKING MANAGEMENT (LIST, STATUS, EXTEND, DELETE)
+// ============================================================================
+
+function handleGetAdminBookings(body) {
+  requireAuth(body.token, ['admin', 'superadmin']);
+  var ver = getDataVersion();
+  var now = new Date();
+  var rooms = getAllRooms();
+  var roomsMap = indexRoomsById(rooms);
+  var bookings = getAllBookings();
+  var settings = getSettingsMap();
+
+  var enriched = bookings.map(function (b) {
+    return enrichAdminBooking(b, roomsMap, settings, now, bookings);
+  });
+
+  enriched.sort(function (a, b) {
+    return String(b.created_at).localeCompare(String(a.created_at));
+  });
+
+  return {
+    ok: true,
+    data_version: ver,
+    server_time: now.toISOString(),
+    server_timestamp_ms: now.getTime(),
+    bookings: enriched,
+    rooms: rooms,
+    settings: settings,
+  };
+}
+
+function handleUpdateBookingStatus(body) {
+  var user = requireAuth(body.token, ['admin', 'superadmin']);
+  var bookingId = String(body.booking_id || '').trim();
+  var newStatus = String(body.status || '').trim();
+  var catatan = sanitizeText(body.catatan_admin || '', 300);
+
+  if (!bookingId || ['approved', 'rejected', 'cancelled'].indexOf(newStatus) === -1) {
+    return { ok: false, error: 'Parameter booking_id atau status tidak valid.' };
+  }
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { ok: false, error: 'Server sibuk.' };
+
+  try {
+    var found = findBookingRowById(bookingId);
+    if (!found) return { ok: false, error: 'Booking tidak ditemukan.' };
+    var b = found.booking;
+
+    if (newStatus === 'approved' && b.status !== 'pending') {
+      return { ok: false, error: 'Hanya booking berstatus Pending yang dapat disetujui.' };
+    }
+    if (newStatus === 'rejected' && b.status !== 'pending') {
+      return { ok: false, error: 'Hanya booking berstatus Pending yang dapat ditolak.' };
+    }
+    if (newStatus === 'cancelled' && ['pending', 'approved'].indexOf(b.status) === -1) {
+      return { ok: false, error: 'Booking dengan status ' + b.status + ' tidak dapat dibatalkan.' };
+    }
+
+    var nowIso = new Date().toISOString();
+    updateBookingFieldsByRow(found.rowIndex, {
+      status: newStatus,
+      catatan_admin: catatan ? escapeFormula(catatan) : b.catatan_admin,
+      updated_at: nowIso,
+    });
+
+    writeLog(
+      user.username,
+      'UPDATE_STATUS_' + newStatus.toUpperCase(),
+      b.kode_booking + ' diubah menjadi ' + newStatus + (catatan ? ' | Catatan: ' + catatan : '')
+    );
+    var newVer = bumpDataVersion();
+    return { ok: true, data_version: newVer };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleExtendBooking(body) {
+  var user = requireAuth(body.token, ['admin', 'superadmin']);
+  var bookingId = String(body.booking_id || '').trim();
+  var newJamSelesai = normalizeTimeStr(body.jam_selesai);
+  var catatan = sanitizeText(body.catatan_admin || '', 300);
+  var overrideFlag = Boolean(body.override) && user.role === 'superadmin';
+
+  if (!bookingId || !newJamSelesai) {
+    return { ok: false, error: 'booking_id dan estimasi jam_selesai baru wajib diisi.' };
+  }
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { ok: false, error: 'Server sibuk.' };
+
+  try {
+    var found = findBookingRowById(bookingId);
+    if (!found) return { ok: false, error: 'Booking tidak ditemukan.' };
+    var b = found.booking;
+
+    if (['pending', 'approved', 'berlangsung'].indexOf(b.status) === -1) {
+      return { ok: false, error: 'Jam selesai hanya dapat diubah pada booking aktif.' };
+    }
+
+    var settings = getSettingsMap();
+    var startMin = timeToMinutes(b.jam_mulai);
+    var newEndMin = timeToMinutes(newJamSelesai);
+    var closeMin = timeToMinutes(settings.jam_tutup || '21:00');
+    var maxDurasiMin = Number(settings.max_durasi_jam || 8) * 60;
+    var toleransiMin = clampNumber(Number(settings.durasi_toleransi_menit || 30), 20, 30);
+
+    if (newEndMin <= startMin) {
+      return { ok: false, error: 'Estimasi jam selesai baru harus lebih besar dari jam mulai.' };
+    }
+    if (!overrideFlag && newEndMin > closeMin) {
+      return {
+        ok: false,
+        error: 'Jam selesai tidak boleh melewati jam tutup (' + settings.jam_tutup + ' WIB).',
+      };
+    }
+    if (!overrideFlag && newEndMin - startMin > maxDurasiMin) {
+      return {
+        ok: false,
+        error: 'Total durasi melebihi batas maksimal ' + maxDurasiMin / 60 + ' jam.',
+      };
+    }
+
+    var newBlockEnd = Math.min(newEndMin + toleransiMin, closeMin);
+    var newBlockStr = minutesToTime(newBlockEnd);
+
+    if (!overrideFlag) {
+      var allBookings = getAllBookings();
+      var conflict = checkBookingConflict({
+        roomId: b.room_id,
+        tanggal: b.tanggal,
+        startMin: startMin,
+        blockUntilMin: newBlockEnd,
+        allBookings: allBookings,
+        settings: settings,
+        now: new Date(),
+        excludeBookingId: b.id,
+      });
+      if (conflict.conflict) {
+        return { ok: false, error: 'Tidak dapat memperpanjang: ' + conflict.reason };
+      }
+    }
+
+    var nowIso = new Date().toISOString();
+    var note = b.catatan_admin ? b.catatan_admin + ' | ' : '';
+    note += 'Perpanjang s/d ' + newJamSelesai + (catatan ? ' (' + catatan + ')' : '');
+
+    updateBookingFieldsByRow(found.rowIndex, {
+      jam_selesai: newJamSelesai,
+      jam_blokir_sampai: newBlockStr,
+      catatan_admin: escapeFormula(note),
+      updated_at: nowIso,
+    });
+
+    writeLog(
+      user.username,
+      'EXTEND_BOOKING',
+      b.kode_booking +
+        ' diubah selesai ' +
+        b.jam_selesai +
+        ' -> ' +
+        newJamSelesai +
+        ' (blokir s/d ' +
+        newBlockStr +
+        ')'
+    );
+    var newVer = bumpDataVersion();
+    return {
+      ok: true,
+      data_version: newVer,
+      jam_selesai: newJamSelesai,
+      jam_blokir_sampai: newBlockStr,
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleDeleteBooking(body) {
+  var user = requireAuth(body.token, ['superadmin']);
+  var bookingId = String(body.booking_id || '').trim();
+  var sheet = getSheet(SHEET_NAMES.BOOKINGS);
+  var data = sheet.getDataRange().getValues();
+  for (var i = 1; i < data.length; i++) {
+    if (String(data[i][0]) === bookingId) {
+      var code = data[i][1];
+      sheet.deleteRow(i + 1);
+      writeLog(user.username, 'DELETE_BOOKING', bookingId + ' (' + code + ') dihapus permanen.');
+      return { ok: true, data_version: bumpDataVersion() };
+    }
+  }
+  return { ok: false, error: 'Booking tidak ditemukan.' };
+}
+
+// ============================================================================
+// SANITASI & ENRICHMENT BOOKING
+// ============================================================================
+
+function sanitizePublicBooking(b) {
+  return {
+    id: b.id,
+    kode_booking: b.kode_booking,
+    room_id: b.room_id,
+    nama_pemesan: b.nama_pemesan,
+    asal_instansi: b.asal_instansi,
+    keperluan: b.keperluan,
+    tanggal: b.tanggal,
+    jam_mulai: b.jam_mulai,
+    jam_selesai: b.jam_selesai,
+    jam_blokir_sampai: b.jam_blokir_sampai,
+    jumlah_orang: Number(b.jumlah_orang),
+    status: b.status,
+    checkin_at: b.checkin_at,
+    checkout_at: b.checkout_at,
+  };
+}
+
+function enrichPublicStatusBooking(b, roomsMap, settings, now) {
+  var safe = sanitizePublicBooking(b);
+  var room = roomsMap[b.room_id];
+  safe.room_name = room ? room.nama : b.room_id;
+  safe.keterangan = b.keterangan;
+  safe.catatan_admin = b.catatan_admin;
+  safe.checkout_oleh = b.checkout_oleh;
+  safe.created_at = b.created_at;
+
+  var todayStr = formatWibDate(now);
+  var nowMin = getWibMinutesNow(now);
+  var startMin = timeToMinutes(b.jam_mulai);
+  var endMin = timeToMinutes(b.jam_selesai);
+
+  safe.can_checkin =
+    b.status === 'approved' &&
+    (b.tanggal < todayStr || (b.tanggal === todayStr && nowMin >= startMin - 15));
+  safe.can_checkout = b.status === 'berlangsung';
+
+  var isOverdue = false;
+  var approachingEnd = false;
+  var minutesRemaining = null;
+  var overdueMinutes = 0;
+
+  if (b.status === 'berlangsung') {
+    if (b.tanggal < todayStr) {
+      isOverdue = true;
+      overdueMinutes = 60;
+    } else if (b.tanggal === todayStr) {
+      var diff = endMin - nowMin;
+      minutesRemaining = diff;
+      if (diff < 0) {
+        isOverdue = true;
+        overdueMinutes = Math.abs(diff);
+      } else if (diff <= 15) {
+        approachingEnd = true;
+      }
+    }
+  }
+
+  safe.is_overdue = isOverdue;
+  safe.overdue_minutes = overdueMinutes;
+  safe.approaching_end = approachingEnd;
+  safe.minutes_remaining = minutesRemaining;
+  return safe;
+}
+
+function enrichAdminBooking(b, roomsMap, settings, now, allBookings) {
+  var copy = Object.assign({}, b);
+  delete copy.pin_checkout;
+  var room = roomsMap[b.room_id];
+  copy.room_name = room ? room.nama : b.room_id;
+  copy.jumlah_orang = Number(b.jumlah_orang);
+
+  var todayStr = formatWibDate(now);
+  var nowMin = getWibMinutesNow(now);
+  var startMin = timeToMinutes(b.jam_mulai);
+  var endMin = timeToMinutes(b.jam_selesai);
+  var noShowLimit = Number(settings.batas_tidak_hadir_menit || 30);
+
+  copy.is_overdue =
+    b.status === 'berlangsung' &&
+    (b.tanggal < todayStr || (b.tanggal === todayStr && nowMin > endMin));
+
+  copy.overdue_minutes = copy.is_overdue
+    ? b.tanggal === todayStr
+      ? nowMin - endMin
+      : 60
+    : 0;
+
+  copy.needs_no_show_action =
+    b.status === 'approved' &&
+    (b.tanggal < todayStr || (b.tanggal === todayStr && nowMin > startMin + noShowLimit));
+
+  copy.next_booking_warning = '';
+  if (b.status === 'berlangsung') {
+    var nextBooking = findNextBookingInRoom(b.room_id, todayStr, b.id, endMin, allBookings);
+    if (nextBooking && (copy.is_overdue || timeToMinutes(nextBooking.jam_mulai) - nowMin <= 45)) {
+      copy.next_booking_warning =
+        copy.room_name +
+        ' belum checkout, ada booking berikutnya pukul ' +
+        nextBooking.jam_mulai +
+        ' WIB (' +
+        nextBooking.nama_pemesan +
+        ')';
+    }
+  }
+
+  return copy;
+}
+
+function findNextBookingInRoom(roomId, tanggal, excludeId, afterMin, allBookings) {
+  var candidates = allBookings.filter(function (x) {
+    return (
+      x.room_id === roomId &&
+      x.id !== excludeId &&
+      x.tanggal === tanggal &&
+      (x.status === 'approved' || x.status === 'pending') &&
+      timeToMinutes(x.jam_mulai) >= afterMin - 15
+    );
+  });
+  candidates.sort(function (a, b) {
+    return timeToMinutes(a.jam_mulai) - timeToMinutes(b.jam_mulai);
+  });
+  return candidates.length ? candidates[0] : null;
+}
+
+function findOngoingBookingInRoom(roomId, excludeId) {
+  var all = getAllBookings();
+  for (var i = 0; i < all.length; i++) {
+    if (all[i].room_id === roomId && all[i].id !== excludeId && all[i].status === 'berlangsung') {
+      return all[i];
+    }
+  }
+  return null;
+}

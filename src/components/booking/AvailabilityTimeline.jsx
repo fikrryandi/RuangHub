@@ -1,0 +1,238 @@
+import { useMemo } from 'react';
+import { Clock, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { BLOCKING_STATUSES } from '../../config/constants';
+import {
+  generateTimeOptions,
+  getWibParts,
+  minutesToTime,
+  timeToMinutes,
+} from '../../utils/time';
+
+/**
+ * Kalender/Timeline ketersediaan slot live per 30 menit:
+ * - Kosong (hijau lembut, dapat diklik untuk langsung mengisi jam booking)
+ * - Terisi (abu-abu/merah, tidak dapat dipilih)
+ * - Masa Toleransi (arsir amber bg-tolerance-hatch)
+ * - Sedang Digunakan / Melewati Estimasi (amber, open-ended hingga checkout)
+ */
+export function AvailabilityTimeline({
+  roomId,
+  tanggal,
+  bookings = [],
+  settings = {},
+  syncedNow,
+  onSelectSlot,
+}) {
+  const jamBuka = settings.jam_buka || '07:00';
+  const jamTutup = settings.jam_tutup || '21:00';
+  const closeMin = timeToMinutes(jamTutup);
+  const nowParts = getWibParts(syncedNow || new Date());
+  const isToday = tanggal === nowParts.dateStr;
+
+  const roomBookings = useMemo(
+    () =>
+      bookings.filter(
+        (b) =>
+          b.room_id === roomId &&
+          BLOCKING_STATUSES.includes(b.status) &&
+          (b.tanggal === tanggal || b.status === 'berlangsung')
+      ),
+    [bookings, roomId, tanggal]
+  );
+
+  const ongoingBooking = useMemo(
+    () => roomBookings.find((b) => b.status === 'berlangsung'),
+    [roomBookings]
+  );
+
+  const slots = useMemo(() => {
+    const times = generateTimeOptions(jamBuka, jamTutup, 30);
+    // Hapus titik akhir jamTutup karena tiap slot mewakili blok 30 menit [t, t+30]
+    return times.slice(0, -1).map((startStr) => {
+      const sMin = timeToMinutes(startStr);
+      const eMin = Math.min(sMin + 30, closeMin);
+      const endStr = minutesToTime(eMin);
+
+      const isPast = tanggal < nowParts.dateStr || (isToday && eMin <= nowParts.totalMinutes);
+
+      // Cek apakah ruangan sedang dipakai open-ended (berlangsung belum checkout)
+      if (ongoingBooking) {
+        const isOngoingTodayOrEarlier =
+          ongoingBooking.tanggal === tanggal ||
+          (isToday && ongoingBooking.tanggal < nowParts.dateStr);
+        if (isOngoingTodayOrEarlier) {
+          const ongoingStart =
+            ongoingBooking.tanggal < nowParts.dateStr ? 0 : timeToMinutes(ongoingBooking.jam_mulai);
+          const ongoingEstEnd = timeToMinutes(ongoingBooking.jam_selesai);
+          if (eMin > ongoingStart) {
+            const pastEstimation =
+              ongoingBooking.tanggal < nowParts.dateStr ||
+              sMin >= ongoingEstEnd ||
+              nowParts.totalMinutes > ongoingEstEnd;
+            return {
+              startStr,
+              endStr,
+              state: pastEstimation ? 'overdue' : 'in_use',
+              label: pastEstimation ? 'Melewati estimasi' : 'Sedang digunakan',
+              booking: ongoingBooking,
+            };
+          }
+        }
+      }
+
+      // Cek pending / approved pada tanggal yang sama
+      for (const b of roomBookings) {
+        if (b.tanggal !== tanggal || b.status === 'berlangsung') continue;
+        const bStart = timeToMinutes(b.jam_mulai);
+        const bEnd = timeToMinutes(b.jam_selesai);
+        const bBlock = Math.min(timeToMinutes(b.jam_blokir_sampai || b.jam_selesai), closeMin);
+
+        if (sMin < bEnd && eMin > bStart) {
+          return {
+            startStr,
+            endStr,
+            state: 'occupied',
+            label: 'Terisi',
+            booking: b,
+          };
+        }
+        if (sMin < bBlock && eMin > bEnd) {
+          return {
+            startStr,
+            endStr,
+            state: 'tolerance',
+            label: 'Masa Toleransi',
+            booking: b,
+          };
+        }
+      }
+
+      if (isPast) {
+        return { startStr, endStr, state: 'past', label: 'Lewat', booking: null };
+      }
+
+      return { startStr, endStr, state: 'available', label: 'Tersedia', booking: null };
+    });
+  }, [jamBuka, jamTutup, closeMin, tanggal, nowParts, isToday, ongoingBooking, roomBookings]);
+
+  const tileStyle = {
+    available:
+      'border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:border-emerald-400 hover:bg-emerald-100 cursor-pointer dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200 dark:hover:bg-emerald-500/20',
+    occupied:
+      'border-rose-200 bg-rose-50 text-rose-800 cursor-not-allowed dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200',
+    tolerance:
+      'border-gold-300 bg-tolerance-hatch text-amber-900 cursor-not-allowed dark:border-gold-500/40 dark:text-gold-200',
+    in_use:
+      'border-amber-300 bg-amber-100 text-amber-950 cursor-not-allowed dark:border-amber-500/40 dark:bg-amber-500/20 dark:text-amber-200',
+    overdue:
+      'border-amber-400 bg-amber-200/80 text-amber-950 cursor-not-allowed dark:border-amber-400/60 dark:bg-amber-500/30 dark:text-amber-100',
+    past: 'border-slate-200 bg-slate-100/80 text-slate-400 cursor-not-allowed dark:border-navy-800 dark:bg-navy-800/40 dark:text-slate-500',
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Peringatan jika ruangan sedang dipakai belum checkout */}
+      {ongoingBooking && (ongoingBooking.tanggal === tanggal || isToday) && (
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-100">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div>
+            <p className="font-bold">
+              Ruangan Sedang Digunakan — Menunggu Checkout
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed opacity-90">
+              Sedang digunakan oleh <strong>{ongoingBooking.nama_pemesan}</strong> ({ongoingBooking.asal_instansi}) sejak{' '}
+              <strong>{ongoingBooking.jam_mulai} WIB</strong> dengan estimasi selesai{' '}
+              <strong>{ongoingBooking.jam_selesai} WIB</strong>. Ruangan tetap berstatus terisi sampai pemesan melakukan checkout.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Legenda */}
+      <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600 dark:text-slate-300">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded border border-emerald-300 bg-emerald-100 dark:bg-emerald-500/30" />
+          Tersedia (klik untuk pesan)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded border border-rose-300 bg-rose-100 dark:bg-rose-500/30" />
+          Terisi
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded border border-gold-400 bg-tolerance-hatch" />
+          Masa Toleransi ({settings.durasi_toleransi_menit || 30} mnt)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded border border-amber-400 bg-amber-200 dark:bg-amber-500/40" />
+          Dipakai / Melewati Estimasi
+        </span>
+      </div>
+
+      {/* Grid Slot 30 Menit */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+        {slots.map((slot) => {
+          const selectable = slot.state === 'available' && typeof onSelectSlot === 'function';
+          return (
+            <button
+              key={slot.startStr}
+              type="button"
+              disabled={!selectable}
+              onClick={() => selectable && onSelectSlot(slot.startStr)}
+              className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left transition ${tileStyle[slot.state]}`}
+              title={
+                slot.booking
+                  ? `${slot.label}: ${slot.booking.jam_mulai}–${slot.booking.jam_selesai} (${slot.booking.asal_instansi})`
+                  : `${slot.startStr}–${slot.endStr} WIB (${slot.label})`
+              }
+            >
+              <span className="tabular-nums flex items-center gap-1 text-xs font-bold">
+                <Clock className="h-3 w-3 opacity-70" />
+                {slot.startStr}–{slot.endStr}
+              </span>
+              <span className="mt-0.5 truncate text-[11px] font-semibold opacity-85">
+                {slot.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Daftar Jadwal Terisi Hari Ini */}
+      {roomBookings.filter((b) => b.tanggal === tanggal).length > 0 ? (
+        <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-navy-800 dark:bg-navy-900/50">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Jadwal Terdaftar pada Tanggal Ini
+          </h4>
+          <ul className="mt-2.5 divide-y divide-slate-200/70 dark:divide-navy-800">
+            {roomBookings
+              .filter((b) => b.tanggal === tanggal)
+              .sort((a, b) => a.jam_mulai.localeCompare(b.jam_mulai))
+              .map((b) => (
+                <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
+                  <div>
+                    <span className="tabular-nums font-bold text-navy-950 dark:text-white">
+                      {b.jam_mulai} – {b.jam_selesai} WIB
+                    </span>
+                    <span className="ml-2 text-slate-500 dark:text-slate-400">
+                      (blokir s/d {b.jam_blokir_sampai} WIB)
+                    </span>
+                    <p className="mt-0.5 text-slate-600 dark:text-slate-300">
+                      {b.keperluan} • {b.asal_instansi}
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:ring-navy-700">
+                    {b.status === 'berlangsung' ? 'Sedang Digunakan' : b.status === 'approved' ? 'Disetujui' : 'Pending'}
+                  </span>
+                </li>
+              ))}
+          </ul>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 rounded-2xl border border-emerald-200/70 bg-emerald-50/50 px-4 py-3 text-xs font-medium text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+          Belum ada jadwal terisi pada tanggal ini. Seluruh slot masih tersedia!
+        </div>
+      )}
+    </div>
+  );
+}

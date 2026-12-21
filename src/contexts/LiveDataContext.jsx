@@ -1,0 +1,218 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { api, isApiConfigured } from '../services/api';
+
+const LiveDataContext = createContext(null);
+
+/**
+ * Mesin Smart Polling Realtime RuangHub:
+ * - Memeriksa endpoint ringan `getVersion` setiap N detik (min 3 detik, dari Settings).
+ * - Hanya men-trigger refetch data (invalidateQueries) saat `data_version` berubah.
+ * - Menyinkronkan jam perangkat dengan waktu server Apps Script secara berkala.
+ * - Berhenti otomatis saat tab tidak aktif (Page Visibility API) dan langsung sync saat kembali aktif.
+ * - Menangani offline/online serta exponential backoff otomatis tanpa tombol refresh manual.
+ */
+export function LiveDataProvider({ children }) {
+  const queryClient = useQueryClient();
+
+  const [liveStatus, setLiveStatus] = useState(() =>
+    typeof navigator !== 'undefined' && !navigator.onLine ? 'disconnected' : 'syncing'
+  );
+  const [dataVersion, setDataVersion] = useState(0);
+  const [intervalSeconds, setIntervalSeconds] = useState(5);
+  const [serverOffsetMs, setServerOffsetMs] = useState(0);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [apiConfigured] = useState(() => isApiConfigured());
+
+  const versionRef = useRef(0);
+  const failCountRef = useRef(0);
+  const intervalRef = useRef(5);
+  const timerRef = useRef(null);
+  const inFlightRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  const syncServerTime = useCallback((serverTimestampMs, rttMs = 0) => {
+    if (!serverTimestampMs || Number.isNaN(Number(serverTimestampMs))) return;
+    const adjustedServerMs = Number(serverTimestampMs) + Math.round(rttMs / 2);
+    const offset = adjustedServerMs - Date.now();
+    setServerOffsetMs(offset);
+  }, []);
+
+  const getSyncedNow = useCallback(() => {
+    return new Date(Date.now() + serverOffsetMs);
+  }, [serverOffsetMs]);
+
+  const invalidateLiveQueries = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ['public-data'] });
+    queryClient.invalidateQueries({ queryKey: ['room-availability'] });
+    queryClient.invalidateQueries({ queryKey: ['check-status'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-bookings'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-logs'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-reports'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+  }, [queryClient]);
+
+  const notifyLocalMutation = useCallback(
+    (nextVersion) => {
+      if (nextVersion && Number(nextVersion) > versionRef.current) {
+        versionRef.current = Number(nextVersion);
+        setDataVersion(Number(nextVersion));
+      }
+      setLastUpdated(new Date(Date.now() + serverOffsetMs));
+      invalidateLiveQueries();
+    },
+    [invalidateLiveQueries, serverOffsetMs]
+  );
+
+  useEffect(() => {
+    mountedRef.current = true;
+
+    const clearTimer = () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+
+    const scheduleNext = (delayMs) => {
+      clearTimer();
+      if (!mountedRef.current) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      timerRef.current = setTimeout(() => {
+        pollVersion();
+      }, delayMs);
+    };
+
+    const pollVersion = async () => {
+      if (!mountedRef.current) return;
+      if (!apiConfigured) {
+        setLiveStatus('disconnected');
+        return;
+      }
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setLiveStatus('disconnected');
+        return;
+      }
+      if (inFlightRef.current) return;
+
+      inFlightRef.current = true;
+      // Tampilkan "Menyinkronkan..." saat pertama kali, saat pulih dari putus, atau saat akan ambil data baru
+      if (failCountRef.current > 0 || versionRef.current === 0) {
+        setLiveStatus('syncing');
+      }
+
+      const startedAt = Date.now();
+      try {
+        const res = await api.getVersion();
+        const rtt = Date.now() - startedAt;
+
+        if (!mountedRef.current) return;
+
+        failCountRef.current = 0;
+
+        if (res.server_timestamp_ms) {
+          syncServerTime(res.server_timestamp_ms, rtt);
+        }
+
+        const nextInterval = Math.max(3, Number(res.interval_refresh_detik || 5));
+        intervalRef.current = nextInterval;
+        setIntervalSeconds(nextInterval);
+
+        const serverVer = Number(res.data_version || 1);
+        const hasVersionChanged = versionRef.current !== 0 && serverVer !== versionRef.current;
+
+        if (hasVersionChanged) {
+          setLiveStatus('syncing');
+          versionRef.current = serverVer;
+          setDataVersion(serverVer);
+          invalidateLiveQueries();
+          // Kembali ke LIVE setelah query aktif mulai/selesai menyinkronkan
+          setTimeout(() => {
+            if (mountedRef.current && failCountRef.current === 0) {
+              setLiveStatus('live');
+            }
+          }, 550);
+        } else {
+          versionRef.current = serverVer;
+          setDataVersion(serverVer);
+          setLiveStatus('live');
+        }
+
+        const syncedMs = res.server_timestamp_ms
+          ? Number(res.server_timestamp_ms) + Math.round(rtt / 2)
+          : Date.now();
+        setLastUpdated(new Date(syncedMs));
+
+        scheduleNext(nextInterval * 1000);
+      } catch {
+        if (!mountedRef.current) return;
+        failCountRef.current += 1;
+        setLiveStatus('disconnected');
+        // Exponential backoff: 3s, 6s, 12s, 24s, maks 30s
+        const backoffMs = Math.min(30000, 3000 * Math.pow(2, failCountRef.current - 1));
+        scheduleNext(backoffMs);
+      } finally {
+        inFlightRef.current = false;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        clearTimer();
+      } else {
+        pollVersion();
+      }
+    };
+
+    const handleOnline = () => {
+      failCountRef.current = 0;
+      setLiveStatus('syncing');
+      pollVersion();
+    };
+
+    const handleOffline = () => {
+      clearTimer();
+      setLiveStatus('disconnected');
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    pollVersion();
+
+    return () => {
+      mountedRef.current = false;
+      clearTimer();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [apiConfigured, invalidateLiveQueries, syncServerTime]);
+
+  return (
+    <LiveDataContext.Provider
+      value={{
+        liveStatus,
+        dataVersion,
+        intervalSeconds,
+        serverOffsetMs,
+        lastUpdated,
+        apiConfigured,
+        getSyncedNow,
+        syncServerTime,
+        notifyLocalMutation,
+        invalidateLiveQueries,
+      }}
+    >
+      {children}
+    </LiveDataContext.Provider>
+  );
+}
+
+export function useLiveDataContext() {
+  const ctx = useContext(LiveDataContext);
+  if (!ctx) throw new Error('useLiveDataContext harus digunakan di dalam LiveDataProvider');
+  return ctx;
+}
