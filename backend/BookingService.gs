@@ -141,6 +141,10 @@ function handleCreateBooking(body, isAdminManual) {
     return { ok: false, error: 'Catatan alasan wajib diisi untuk booking paksa (override).' };
   }
 
+  var createdResponse = null;
+  var createdRoom = null;
+  var createdSettings = null;
+
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) {
     return {
@@ -151,8 +155,10 @@ function handleCreateBooking(body, isAdminManual) {
 
   try {
     var settings = getSettingsMap();
+    createdSettings = settings;
     var rooms = getAllRooms();
     var room = findById(rooms, roomId);
+    createdRoom = room;
     if (!room) {
       return { ok: false, error: 'Ruangan tidak ditemukan.' };
     }
@@ -322,7 +328,7 @@ function handleCreateBooking(body, isAdminManual) {
 
     var newVer = bumpDataVersion();
 
-    return {
+    createdResponse = {
       ok: true,
       data_version: newVer,
       kode_booking: kodeBooking,
@@ -336,6 +342,7 @@ function handleCreateBooking(body, isAdminManual) {
         asal_instansi: asalInstansi,
         keperluan: keperluan,
         keterangan: keterangan,
+        no_hp: noHp,
         tanggal: tanggal,
         jam_mulai: jamMulai,
         jam_selesai: jamSelesai,
@@ -349,6 +356,19 @@ function handleCreateBooking(body, isAdminManual) {
   } finally {
     lock.releaseLock();
   }
+
+  // Kirim notifikasi email / Telegram ke admin SETELAH lock dilepas (untuk booking publik baru)
+  if (createdResponse && createdResponse.ok && !isAdminManual) {
+    try {
+      sendNewBookingAdminNotifications(createdResponse.booking, createdRoom, createdSettings);
+    } catch (notifyErr) {
+      writeLog('system', 'NOTIFY_ERROR', notifyErr.message);
+    }
+    // Jangan bocorkan no_hp di respons publik
+    delete createdResponse.booking.no_hp;
+  }
+
+  return createdResponse;
 }
 
 function checkBookingConflict(opts) {

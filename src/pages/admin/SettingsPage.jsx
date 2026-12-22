@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { Settings, Save, Loader2 } from 'lucide-react';
+import { Settings, Save, Loader2, BellRing, Mail, Send } from 'lucide-react';
 import { api } from '../../services/api';
 import { useLiveData } from '../../hooks/useLiveData';
 import { useToast } from '../../contexts/ToastContext';
@@ -20,9 +20,14 @@ export function SettingsPage() {
     interval_refresh_detik: '5',
     logo_url: '',
     email_admin: '',
+    notifikasi_email_aktif: 'true',
+    app_url: 'https://ruanghub-himpwk.vercel.app',
+    telegram_bot_token: '',
+    telegram_chat_id: '',
     zona_waktu: 'Asia/Jakarta',
   });
   const [saving, setSaving] = useState(false);
+  const [testingNotif, setTestingNotif] = useState(false);
 
   useEffect(() => {
     const s = dashboardQuery.data?.settings;
@@ -53,6 +58,18 @@ export function SettingsPage() {
       toast.error(err.message || 'Gagal menyimpan pengaturan.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleTestNotification = async () => {
+    setTestingNotif(true);
+    try {
+      const res = await api.testAdminNotification();
+      toast.success(res.message || 'Tes notifikasi berhasil dikirim!');
+    } catch (err) {
+      toast.error(err.message || 'Gagal mengirim tes notifikasi.');
+    } finally {
+      setTestingNotif(false);
     }
   };
 
@@ -92,12 +109,13 @@ export function SettingsPage() {
           </div>
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-              Email Admin (opsional)
+              Email Admin Penerima Notifikasi (bisa banyak, pisah koma)
             </label>
             <input
-              type="email"
+              type="text"
               value={form.email_admin}
               onChange={(e) => setForm({ ...form, email_admin: e.target.value })}
+              placeholder="admin1@perusahaan.co.id, admin2@perusahaan.co.id"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm dark:border-navy-700 dark:bg-navy-950 dark:text-white"
             />
           </div>
@@ -216,6 +234,92 @@ export function SettingsPage() {
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm dark:border-navy-700 dark:bg-navy-950 dark:text-white"
             />
           </div>
+        </div>
+
+        {/* Bagian Notifikasi Admin Otomatis (Email & Opsional Telegram) */}
+        <div className="space-y-4 rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/70 via-white to-sky-50/50 p-4 dark:border-emerald-500/30 dark:from-emerald-500/10 dark:via-navy-900 dark:to-sky-500/5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-extrabold text-navy-950 dark:text-white">
+                <BellRing className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                Notifikasi Otomatis ke Admin Saat Booking Masuk
+              </h3>
+              <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                Tetap menerima notifikasi meskipun browser/panel admin sedang ditutup (via Email
+                &amp; opsional Telegram Bot).
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={testingNotif}
+              onClick={handleTestNotification}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-navy-900 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-navy-800 disabled:opacity-60 dark:bg-sky-600 dark:hover:bg-sky-500"
+            >
+              {testingNotif ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="h-3.5 w-3.5" />
+              )}
+              Kirim Tes Notifikasi
+            </button>
+          </div>
+
+          <label className="flex cursor-pointer items-center gap-2.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+            <input
+              type="checkbox"
+              checked={String(form.notifikasi_email_aktif) !== 'false'}
+              onChange={(e) =>
+                setForm({ ...form, notifikasi_email_aktif: e.target.checked ? 'true' : 'false' })
+              }
+              className="h-4 w-4 rounded text-emerald-600 focus:ring-emerald-500"
+            />
+            <Mail className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            Kirim Email HTML otomatis ke Email Admin di atas setiap ada booking publik masuk
+          </label>
+
+          <div className="grid gap-3.5 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                URL Web App (Tautan di Email)
+              </label>
+              <input
+                type="url"
+                value={form.app_url}
+                onChange={(e) => setForm({ ...form, app_url: e.target.value })}
+                placeholder="https://ruanghub-himpwk.vercel.app"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                Telegram Bot Token <span className="font-normal text-slate-400">(opsional)</span>
+              </label>
+              <input
+                type="text"
+                value={form.telegram_bot_token}
+                onChange={(e) => setForm({ ...form, telegram_bot_token: e.target.value })}
+                placeholder="123456:ABC-DEF..."
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                Telegram Chat / Grup ID{' '}
+                <span className="font-normal text-slate-400">(opsional)</span>
+              </label>
+              <input
+                type="text"
+                value={form.telegram_chat_id}
+                onChange={(e) => setForm({ ...form, telegram_chat_id: e.target.value })}
+                placeholder="-100xxxxxxxxxx"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+              />
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Klik <strong>Simpan Pengaturan</strong> terlebih dahulu sebelum menekan{' '}
+            <strong>Kirim Tes Notifikasi</strong>.
+          </p>
         </div>
 
         <div className="flex justify-end pt-2">

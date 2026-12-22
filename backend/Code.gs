@@ -139,6 +139,8 @@ function doPost(e) {
         return jsonResponse(handleToggleRecurringSchedule(body));
       case 'deleteRecurringSchedule':
         return jsonResponse(handleDeleteRecurringSchedule(body));
+      case 'testAdminNotification':
+        return jsonResponse(handleTestAdminNotification(body));
 
       default:
         return jsonResponse({ ok: false, error: 'Aksi POST tidak dikenali: ' + action });

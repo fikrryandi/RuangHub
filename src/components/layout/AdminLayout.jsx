@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Menu,
   Bell,
+  BellRing,
   Sun,
   Moon,
   LogOut,
@@ -13,6 +14,8 @@ import {
   AlertTriangle,
   Clock,
   ExternalLink,
+  CheckCircle2,
+  X,
 } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { RealtimeClock } from '../common/RealtimeClock';
@@ -27,6 +30,13 @@ import {
   playNotificationChime,
   setNotificationSoundEnabled,
 } from '../../utils/sound';
+import {
+  getBrowserNotificationPermission,
+  isBrowserNotificationSupported,
+  requestBrowserNotificationPermission,
+  showBrowserNotification,
+} from '../../utils/notifications';
+import { formatTanggalId } from '../../utils/time';
 
 const SIDEBAR_OPEN_KEY = 'ruanghub_sidebar_desktop_open';
 const SIDEBAR_COMPACT_KEY = 'ruanghub_sidebar_compact';
@@ -72,6 +82,16 @@ export function AdminLayout() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(() => isNotificationSoundEnabled());
+  const [browserNotifPerm, setBrowserNotifPerm] = useState(() =>
+    getBrowserNotificationPermission()
+  );
+  const [dismissNotifBanner, setDismissNotifBanner] = useState(() => {
+    try {
+      return sessionStorage.getItem('ruanghub_dismiss_notif_banner') === '1';
+    } catch {
+      return false;
+    }
+  });
 
   const notifRef = useRef(null);
   const profileRef = useRef(null);
@@ -96,11 +116,28 @@ export function AdminLayout() {
 
   const stats = dashboardQuery.data?.stats || {};
   const recentBookings = dashboardQuery.data?.recent_bookings || [];
+  const pendingRecentBookings = useMemo(
+    () => recentBookings.filter((b) => b.status === 'pending'),
+    [recentBookings]
+  );
   const overdueBookings = dashboardQuery.data?.overdue_bookings || [];
   const nextWarnings = dashboardQuery.data?.next_booking_warnings || [];
   const settings = dashboardQuery.data?.settings || {};
 
-  // Deteksi booking baru masuk & peringatan ruangan belum checkout saat ada booking berikutnya
+  // Perbarui judul tab browser secara realtime jika ada booking pending masuk
+  useEffect(() => {
+    const pendingCount = Number(stats.pending || 0);
+    if (pendingCount > 0) {
+      document.title = `(${pendingCount}) Booking Baru — RuangHub Admin`;
+    } else {
+      document.title = 'RuangHub — Panel Admin Realtime';
+    }
+    return () => {
+      document.title = 'RuangHub — Booking Ruangan Realtime';
+    };
+  }, [stats.pending]);
+
+  // Deteksi booking baru masuk -> Toast + Bunyi Chime + Notifikasi Desktop/OS!
   useEffect(() => {
     if (!recentBookings.length) return;
     if (knownBookingIdsRef.current === null) {
@@ -113,16 +150,56 @@ export function AdminLayout() {
     if (newlyArrived.length > 0) {
       newlyArrived.forEach((b) => {
         knownBookingIdsRef.current.add(b.id);
-        toast.info(
-          `Booking baru dari ${b.nama_pemesan} - ${b.asal_instansi} (${b.room_name})`,
-          'Permintaan Booking Baru'
-        );
+        const detailMsg = `${b.nama_pemesan} (${b.asal_instansi}) • ${b.room_name} • ${formatTanggalId(
+          b.tanggal,
+          true
+        )} ${b.jam_mulai}–${b.jam_selesai} WIB`;
+        toast.info(detailMsg, 'Booking Baru Masuk!');
+        showBrowserNotification({
+          title: `Booking Baru: ${b.room_name}`,
+          body: `${b.nama_pemesan} (${b.asal_instansi}) — ${b.keperluan} | ${formatTanggalId(
+            b.tanggal,
+            true
+          )} ${b.jam_mulai}–${b.jam_selesai} WIB`,
+          tag: `booking-${b.id}`,
+          onClick: () => navigate('/admin/bookings?status=pending'),
+        });
       });
       playNotificationChime('new_booking');
     } else {
       recentBookings.forEach((b) => knownBookingIdsRef.current.add(b.id));
     }
-  }, [recentBookings, toast]);
+  }, [recentBookings, toast, navigate]);
+
+  const handleEnableBrowserNotif = async () => {
+    const perm = await requestBrowserNotificationPermission();
+    setBrowserNotifPerm(perm);
+    if (perm === 'granted') {
+      playNotificationChime('new_booking');
+      showBrowserNotification({
+        title: 'Notifikasi RuangHub Aktif!',
+        body: 'Anda akan langsung menerima pemberitahuan setiap ada booking ruangan baru masuk.',
+        tag: 'ruanghub-notif-enabled',
+      });
+      toast.success('Notifikasi browser/desktop berhasil diaktifkan!');
+    } else if (perm === 'denied') {
+      toast.warning(
+        'Izin notifikasi diblokir browser. Aktifkan lewat ikon gembok/izin situs di bilah alamat Chrome.'
+      );
+    }
+  };
+
+  const handleTestLocalNotif = () => {
+    playNotificationChime('new_booking');
+    toast.info('Contoh notifikasi booking baru dari Budi Santoso - General Affair', 'Tes Notifikasi Live');
+    if (browserNotifPerm === 'granted') {
+      showBrowserNotification({
+        title: 'Tes Notifikasi Booking — RuangHub',
+        body: 'Suara dan notifikasi desktop RuangHub berfungsi dengan baik!',
+        tag: 'ruanghub-test',
+      });
+    }
+  };
 
   useEffect(() => {
     nextWarnings.forEach((w) => {
@@ -255,53 +332,118 @@ export function AdminLayout() {
                   onClick={() => setNotifOpen((v) => !v)}
                   aria-label={`Notifikasi admin (${totalNotifCount} butuh perhatian)`}
                   aria-expanded={notifOpen}
-                  className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-navy-800"
+                  className={`relative inline-flex h-9 w-9 items-center justify-center rounded-xl border transition ${
+                    totalNotifCount > 0
+                      ? 'border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-navy-800'
+                  }`}
                 >
-                  <Bell className="h-4 w-4" />
+                  {totalNotifCount > 0 ? (
+                    <BellRing className="h-4 w-4 animate-pulse" />
+                  ) : (
+                    <Bell className="h-4 w-4" />
+                  )}
                   {totalNotifCount > 0 && (
-                    <span className="tabular-nums absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                    <span className="tabular-nums absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white shadow-sm">
                       {totalNotifCount > 99 ? '99+' : totalNotifCount}
                     </span>
                   )}
                 </button>
 
                 {notifOpen && (
-                  <div className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[90vw] rounded-2xl border border-slate-200 bg-white p-4 shadow-elevated dark:border-navy-700 dark:bg-navy-900">
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-navy-800">
-                      <span className="text-sm font-bold text-slate-900 dark:text-white">
-                        Notifikasi Live
+                  <div className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[92vw] rounded-2xl border border-slate-200 bg-white p-4 shadow-elevated dark:border-navy-700 dark:bg-navy-900 sm:w-96">
+                    <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5 dark:border-navy-800">
+                      <span className="text-sm font-extrabold text-slate-900 dark:text-white">
+                        Notifikasi Live Admin
                       </span>
-                      <button
-                        type="button"
-                        onClick={handleToggleSound}
-                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-navy-800"
-                        title="Atur bunyi notifikasi"
-                      >
-                        {soundEnabled ? (
-                          <>
-                            <Volume2 className="h-3.5 w-3.5 text-emerald-500" /> Bunyi Aktif
-                          </>
-                        ) : (
-                          <>
-                            <VolumeX className="h-3.5 w-3.5 text-slate-400" /> Senyap
-                          </>
-                        )}
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={handleToggleSound}
+                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-800"
+                          title="Atur bunyi notifikasi"
+                        >
+                          {soundEnabled ? (
+                            <>
+                              <Volume2 className="h-3.5 w-3.5 text-emerald-500" /> Bunyi
+                            </>
+                          ) : (
+                            <>
+                              <VolumeX className="h-3.5 w-3.5 text-slate-400" /> Senyap
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleTestLocalNotif}
+                          className="rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-bold text-navy-900 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-200"
+                        >
+                          Tes
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="mt-3 space-y-2.5 max-h-72 overflow-y-auto">
-                      {stats.pending > 0 && (
-                        <Link
-                          to="/admin/bookings?status=pending"
-                          onClick={() => setNotifOpen(false)}
-                          className="flex items-start gap-2.5 rounded-xl bg-amber-50 p-2.5 text-xs text-amber-900 transition hover:bg-amber-100 dark:bg-amber-500/10 dark:text-amber-200"
-                        >
-                          <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-                          <div>
-                            <p className="font-bold">{stats.pending} Booking Menunggu Persetujuan</p>
-                            <p className="text-[11px] opacity-80">Klik untuk meninjau permintaan masuk.</p>
+                    {/* Tombol Aktivasi Browser / OS Desktop Notification */}
+                    {isBrowserNotificationSupported() && browserNotifPerm !== 'granted' && (
+                      <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-[11px] text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+                        <span className="font-medium">
+                          {browserNotifPerm === 'denied'
+                            ? 'Notifikasi desktop diblokir di izin browser.'
+                            : 'Aktifkan popup notifikasi ke HP/Desktop'}
+                        </span>
+                        {browserNotifPerm === 'default' && (
+                          <button
+                            type="button"
+                            onClick={handleEnableBrowserNotif}
+                            className="shrink-0 rounded-lg bg-emerald-600 px-2.5 py-1 font-bold text-white hover:bg-emerald-700"
+                          >
+                            Aktifkan
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {browserNotifPerm === 'granted' && (
+                      <p className="mt-2 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Notifikasi Desktop/HP Aktif (tetap
+                        masuk walau pindah tab)
+                      </p>
+                    )}
+
+                    <div className="mt-3 max-h-80 space-y-2 overflow-y-auto">
+                      {pendingRecentBookings.length > 0 && (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                            <span>Booking Menunggu ({stats.pending})</span>
+                            <Link
+                              to="/admin/bookings?status=pending"
+                              onClick={() => setNotifOpen(false)}
+                              className="hover:underline"
+                            >
+                              Lihat Semua →
+                            </Link>
                           </div>
-                        </Link>
+                          {pendingRecentBookings.slice(0, 5).map((b) => (
+                            <Link
+                              key={b.id}
+                              to="/admin/bookings?status=pending"
+                              onClick={() => setNotifOpen(false)}
+                              className="flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/80 p-2.5 text-xs text-amber-950 transition hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100"
+                            >
+                              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate font-extrabold">
+                                  {b.nama_pemesan} • {b.asal_instansi}
+                                </p>
+                                <p className="truncate text-[11px] font-semibold opacity-90">
+                                  {b.room_name} ({b.jam_mulai}–{b.jam_selesai} WIB)
+                                </p>
+                                <p className="truncate text-[10px] opacity-75">
+                                  {formatTanggalId(b.tanggal, true)} • {b.keperluan}
+                                </p>
+                              </div>
+                            </Link>
+                          ))}
+                        </div>
                       )}
 
                       {overdueBookings.map((item) => (
@@ -423,6 +565,49 @@ export function AdminLayout() {
 
         {/* Konten Utama Halaman Admin */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
+          {/* Ajakan 1-klik aktivasi Notifikasi Desktop/HP jika belum diizinkan */}
+          {isBrowserNotificationSupported() &&
+            browserNotifPerm === 'default' &&
+            !dismissNotifBanner && (
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-teal-50 to-sky-50 px-4 py-3 text-xs text-emerald-950 shadow-sm dark:border-emerald-500/30 dark:from-emerald-500/15 dark:via-teal-500/10 dark:to-navy-900 dark:text-emerald-100">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-sm">
+                    <BellRing className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="font-extrabold">Aktifkan Notifikasi Booking Masuk (Desktop &amp; HP)</p>
+                    <p className="text-[11px] opacity-85">
+                      Dapatkan popup pemberitahuan &amp; bunyi seketika saat ada pemesan baru,
+                      meskipun Anda sedang membuka tab atau aplikasi lain.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleEnableBrowserNotif}
+                    className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-emerald-700"
+                  >
+                    Aktifkan Sekarang
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Tutup banner notifikasi"
+                    onClick={() => {
+                      setDismissNotifBanner(true);
+                      try {
+                        sessionStorage.setItem('ruanghub_dismiss_notif_banner', '1');
+                      } catch {
+                        // Abaikan
+                      }
+                    }}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-white/60 hover:text-slate-700 dark:hover:bg-navy-800"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            )}
           <Outlet context={{ dashboardQuery }} />
         </main>
       </div>

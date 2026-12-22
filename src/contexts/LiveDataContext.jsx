@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, isApiConfigured } from '../services/api';
+import { api, getStoredToken, isApiConfigured } from '../services/api';
 
 const LiveDataContext = createContext(null);
 
@@ -95,10 +95,28 @@ export function LiveDataProvider({ children }) {
       }
     };
 
+    const isAdminSessionActive = () => {
+      try {
+        return Boolean(getStoredToken()) && window.location.pathname.startsWith('/admin');
+      } catch {
+        return false;
+      }
+    };
+
     const scheduleNext = (delayMs) => {
       clearTimer();
       if (!mountedRef.current) return;
-      if (typeof document !== 'undefined' && document.hidden) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        // Untuk sisi publik, hentikan polling saat tab tidak aktif (hemat kuota).
+        // Khusus panel admin yang sedang login, perlambat polling ke 15 detik agar
+        // notifikasi desktop & bunyi booking baru tetap masuk secara realtime di latar belakang!
+        if (!isAdminSessionActive()) return;
+        const bgDelay = Math.max(15000, delayMs);
+        timerRef.current = setTimeout(() => {
+          pollVersion();
+        }, bgDelay);
+        return;
+      }
       timerRef.current = setTimeout(() => {
         pollVersion();
       }, delayMs);
@@ -186,7 +204,11 @@ export function LiveDataProvider({ children }) {
 
     const handleVisibilityChange = () => {
       if (document.hidden) {
-        clearTimer();
+        if (isAdminSessionActive()) {
+          scheduleNext(15000);
+        } else {
+          clearTimer();
+        }
       } else {
         pollVersion();
       }

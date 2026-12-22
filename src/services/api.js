@@ -289,4 +289,5 @@ export const api = {
   saveRecurringSchedule: (payload) => requestPost('saveRecurringSchedule', payload, true),
   toggleRecurringSchedule: (id) => requestPost('toggleRecurringSchedule', { id }, true),
   deleteRecurringSchedule: (id) => requestPost('deleteRecurringSchedule', { id }, true),
+  testAdminNotification: () => requestPost('testAdminNotification', {}, true),
 };

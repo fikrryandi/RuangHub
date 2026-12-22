@@ -105,6 +105,10 @@ var DEFAULT_SETTINGS = {
   interval_refresh_detik: '5',
   logo_url: '',
   email_admin: 'admin@ruanghub.id',
+  notifikasi_email_aktif: 'true',
+  app_url: 'https://ruanghub-himpwk.vercel.app',
+  telegram_bot_token: '',
+  telegram_chat_id: '',
   zona_waktu: 'Asia/Jakarta',
 };
 
