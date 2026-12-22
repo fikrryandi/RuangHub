@@ -15,6 +15,7 @@ import {
   Clock,
   ExternalLink,
   CheckCircle2,
+  UserCog,
   X,
 } from 'lucide-react';
 import { Sidebar } from './Sidebar';
@@ -48,11 +49,12 @@ const PAGE_TITLES = {
   '/admin/kalender': 'Kalender Jadwal',
   '/admin/ruangan': 'Kelola Ruangan',
   '/admin/buat-booking': 'Buat Booking Manual',
+  '/admin/profil': 'Pengaturan Akun & Profil',
   '/admin/jadwal-tetap': 'Jadwal Tetap Mingguan',
   '/admin/kelola-admin': 'Kelola Akun Admin',
   '/admin/laporan': 'Statistik & Laporan',
   '/admin/log': 'Log Aktivitas Live',
-  '/admin/pengaturan': 'Pengaturan Sistem',
+  '/admin/pengaturan': 'Pengaturan Web & Sistem',
 };
 
 export function AdminLayout() {
@@ -123,19 +125,20 @@ export function AdminLayout() {
   const overdueBookings = dashboardQuery.data?.overdue_bookings || [];
   const nextWarnings = dashboardQuery.data?.next_booking_warnings || [];
   const settings = dashboardQuery.data?.settings || {};
+  const webName = settings.nama_web || 'RuangHub';
 
   // Perbarui judul tab browser secara realtime jika ada booking pending masuk
   useEffect(() => {
     const pendingCount = Number(stats.pending || 0);
     if (pendingCount > 0) {
-      document.title = `(${pendingCount}) Booking Baru — RuangHub Admin`;
+      document.title = `(${pendingCount}) Booking Baru — ${webName} Admin`;
     } else {
-      document.title = 'RuangHub — Panel Admin Realtime';
+      document.title = `${webName} — Panel Admin Realtime`;
     }
     return () => {
-      document.title = 'RuangHub — Booking Ruangan Realtime';
+      document.title = `${webName} — Booking Ruangan Realtime`;
     };
-  }, [stats.pending]);
+  }, [stats.pending, webName]);
 
   // Deteksi booking baru masuk -> Toast + Bunyi Chime + Notifikasi Desktop/OS!
   useEffect(() => {
@@ -291,6 +294,7 @@ export function AdminLayout() {
         activeRoomsCount={stats.active_rooms || 0}
         overdueCount={stats.overdue_rooms || 0}
         logoUrl={settings.logo_url}
+        appName={webName}
       />
 
       <div className="flex min-w-0 flex-1 flex-col transition-all duration-300">
@@ -315,7 +319,7 @@ export function AdminLayout() {
                   {pageTitle}
                 </h1>
                 <p className="hidden truncate text-[11px] text-slate-500 dark:text-slate-400 xl:block">
-                  RuangHub • Panel {isSuperAdmin ? 'Super Admin' : 'Admin'}
+                  {webName} • Panel {isSuperAdmin ? 'Super Admin' : 'Admin'}
                 </p>
               </div>
             </div>
@@ -507,9 +511,17 @@ export function AdminLayout() {
                   aria-expanded={profileOpen}
                   className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white py-1 pl-1.5 pr-2.5 text-left transition hover:bg-slate-50 dark:border-navy-700 dark:bg-navy-900 dark:hover:bg-navy-800"
                 >
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-navy-900 text-xs font-bold text-gold-300 dark:bg-emerald-600 dark:text-white">
-                    {(user?.nama || 'A').slice(0, 1).toUpperCase()}
-                  </div>
+                  {user?.avatar_url ? (
+                    <img
+                      src={user.avatar_url}
+                      alt={user.nama}
+                      className="h-7 w-7 rounded-lg object-cover ring-1 ring-emerald-400/50"
+                    />
+                  ) : (
+                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-navy-900 text-xs font-bold text-gold-300 dark:bg-emerald-600 dark:text-white">
+                      {(user?.nama || 'A').slice(0, 1).toUpperCase()}
+                    </div>
+                  )}
                   <div className="hidden md:block leading-tight">
                     <p className="max-w-[110px] truncate text-xs font-bold text-slate-900 dark:text-white">
                       {user?.nama || 'Admin'}
@@ -531,6 +543,14 @@ export function AdminLayout() {
                       </span>
                     </div>
                     <div className="mt-1 space-y-0.5">
+                      <Link
+                        to="/admin/profil"
+                        onClick={() => setProfileOpen(false)}
+                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-800"
+                      >
+                        <UserCog className="h-3.5 w-3.5 text-emerald-500" />
+                        Pengaturan Akun &amp; Profil
+                      </Link>
                       <Link
                         to="/"
                         onClick={() => setProfileOpen(false)}

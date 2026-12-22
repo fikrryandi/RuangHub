@@ -87,8 +87,8 @@ function setupRuangHub() {
     var superHash = hashSecret('RuangHub#2026');
     var adminHash = hashSecret('AdminHub#2026');
     var initialUsers = [
-      ['USR-001', 'Super Administrator', 'superadmin', superHash, 'superadmin', 'aktif'],
-      ['USR-002', 'Admin Operasional', 'admin', adminHash, 'admin', 'aktif'],
+      ['USR-001', 'Super Administrator', 'superadmin', superHash, 'superadmin', 'aktif', ''],
+      ['USR-002', 'Admin Operasional', 'admin', adminHash, 'admin', 'aktif', ''],
     ];
     usersSheet.getRange(2, 1, initialUsers.length, HEADERS.Users.length).setValues(initialUsers);
     Logger.log('Akun awal berhasil dibuat:');

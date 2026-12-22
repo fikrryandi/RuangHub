@@ -22,11 +22,11 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { TableRowSkeleton } from '../../components/common/Skeleton';
-import { BOOKING_STATUS, KEPERLUAN_OPTIONS } from '../../config/constants';
+import { BLOCKING_STATUSES, BOOKING_STATUS } from '../../config/constants';
 import {
   formatIsoWib,
   formatTanggalId,
-  generateTimeOptions,
+  minutesToTime,
   timeToMinutes,
 } from '../../utils/time';
 
@@ -55,6 +55,7 @@ export function BookingsPage() {
   const [extendTime, setExtendTime] = useState('');
   const [extendNote, setExtendNote] = useState('');
   const [extendOverride, setExtendOverride] = useState(false);
+  const [extendAutoShift, setExtendAutoShift] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
 
   const bookingsQuery = useQuery({
@@ -120,10 +121,55 @@ export function BookingsPage() {
     });
   }, [bookings, statusFilter, roomFilter, keperluanFilter, tanggalFilter, search]);
 
-  const timeOptions = useMemo(
-    () => generateTimeOptions(settings.jam_buka || '07:00', settings.jam_tutup || '21:00', 30),
-    [settings.jam_buka, settings.jam_tutup]
-  );
+  // Preview live jadwal pemesan berikutnya yang akan mundur otomatis akibat perpanjangan
+  const autoShiftPreview = useMemo(() => {
+    if (!extendModal || !extendTime || !extendAutoShift) return [];
+    const startMin = timeToMinutes(extendModal.jam_mulai);
+    const newEndMin = timeToMinutes(extendTime);
+    if (newEndMin <= startMin) return [];
+    const closeMin = timeToMinutes(settings.jam_tutup || '21:00');
+    const tol = Math.max(20, Math.min(30, Number(settings.durasi_toleransi_menit || 30)));
+    let cursorBlockEnd = Math.min(newEndMin + tol, closeMin);
+
+    const subsequent = bookings
+      .filter(
+        (other) =>
+          other.id !== extendModal.id &&
+          other.room_id === extendModal.room_id &&
+          other.tanggal === extendModal.tanggal &&
+          BLOCKING_STATUSES.includes(other.status) &&
+          other.status !== 'berlangsung' &&
+          timeToMinutes(other.jam_mulai) >= startMin
+      )
+      .sort((a, b) => timeToMinutes(a.jam_mulai) - timeToMinutes(b.jam_mulai));
+
+    const shifted = [];
+    for (const nextB of subsequent) {
+      const origStart = timeToMinutes(nextB.jam_mulai);
+      const origEnd = timeToMinutes(nextB.jam_selesai);
+      const origDur = Math.max(15, origEnd - origStart);
+      if (origStart < cursorBlockEnd) {
+        const sStart = cursorBlockEnd;
+        const sEnd = sStart + origDur;
+        shifted.push({
+          id: nextB.id,
+          kode_booking: nextB.kode_booking,
+          nama_pemesan: nextB.nama_pemesan,
+          old_range: `${nextB.jam_mulai}–${nextB.jam_selesai}`,
+          new_range: `${minutesToTime(sStart)}–${minutesToTime(sEnd)}`,
+          exceedsClose: sEnd > closeMin,
+        });
+        cursorBlockEnd = Math.min(sEnd + tol, closeMin);
+      } else {
+        const origBlock = Math.min(
+          timeToMinutes(nextB.jam_blokir_sampai || nextB.jam_selesai),
+          closeMin
+        );
+        if (origBlock > cursorBlockEnd) cursorBlockEnd = origBlock;
+      }
+    }
+    return shifted;
+  }, [extendModal, extendTime, extendAutoShift, bookings, settings]);
 
   const openAction = (booking, actionType) => {
     setNoteInput('');
@@ -221,12 +267,23 @@ export function BookingsPage() {
         extendModal.id,
         extendTime,
         extendNote.trim(),
-        isSuperAdmin && extendOverride
+        isSuperAdmin && extendOverride,
+        extendAutoShift
       );
       notifyLocalMutation(res.data_version);
-      toast.success(
-        `Estimasi selesai ${extendModal.kode_booking} diperbarui hingga ${res.jam_selesai} WIB.`
-      );
+      const shiftedList = res.shifted_bookings || [];
+      if (shiftedList.length > 0) {
+        const summary = shiftedList
+          .map((s) => `${s.nama_pemesan} (${s.new_mulai}–${s.new_selesai} WIB)`)
+          .join(', ');
+        toast.success(
+          `Estimasi ${extendModal.nama_pemesan} diperpanjang s/d ${res.jam_selesai} WIB. Jadwal berikutnya otomatis mundur: ${summary}`
+        );
+      } else {
+        toast.success(
+          `Estimasi selesai ${extendModal.kode_booking} diperbarui hingga ${res.jam_selesai} WIB.`
+        );
+      }
       setExtendModal(null);
     } catch (err) {
       toast.error(err.message || 'Gagal memperpanjang jadwal.');
@@ -483,6 +540,7 @@ export function BookingsPage() {
                               setExtendTime(b.jam_selesai);
                               setExtendNote('');
                               setExtendOverride(false);
+                              setExtendAutoShift(true);
                             }}
                             title="Ubah / Perpanjang Estimasi Selesai"
                             className="rounded-lg border border-slate-200 p-1.5 text-sky-600 hover:bg-sky-50 dark:border-navy-700 dark:text-sky-400 dark:hover:bg-sky-500/10"
@@ -671,6 +729,43 @@ export function BookingsPage() {
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-navy-700 dark:bg-navy-950 dark:text-white"
               />
             </div>
+
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs font-semibold text-sky-950 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-100">
+              <input
+                type="checkbox"
+                checked={extendAutoShift}
+                onChange={(e) => setExtendAutoShift(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded text-sky-600"
+              />
+              <span>
+                <strong>Mundurkan otomatis jadwal pemesan berikutnya</strong> di ruangan yang sama
+                jika terdampak perpanjangan ini (termasuk masa toleransi).
+              </span>
+            </label>
+
+            {autoShiftPreview.length > 0 && (
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-100">
+                <p className="font-extrabold">
+                  {autoShiftPreview.length} Jadwal Berikutnya Akan Mundur Otomatis:
+                </p>
+                <ul className="mt-1.5 space-y-1">
+                  {autoShiftPreview.map((item) => (
+                    <li key={item.id} className="tabular-nums">
+                      • <strong>{item.nama_pemesan}</strong> ({item.kode_booking}):{' '}
+                      <span className="line-through opacity-70">{item.old_range}</span> →{' '}
+                      <strong className="text-emerald-700 dark:text-emerald-300">
+                        {item.new_range} WIB
+                      </strong>
+                      {item.exceedsClose && (
+                        <span className="ml-1 font-bold text-rose-600">
+                          (melewati jam tutup!)
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {isSuperAdmin && (
               <label className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
                 <input

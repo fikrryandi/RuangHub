@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { Settings, Save, Loader2, BellRing, Mail, Send } from 'lucide-react';
+import {
+  Settings,
+  Save,
+  Loader2,
+  BellRing,
+  Mail,
+  Send,
+  Upload,
+  Trash2,
+  Image as ImageIcon,
+} from 'lucide-react';
 import { api } from '../../services/api';
 import { useLiveData } from '../../hooks/useLiveData';
 import { useToast } from '../../contexts/ToastContext';
@@ -11,6 +21,7 @@ export function SettingsPage() {
   const { toast } = useToast();
 
   const [form, setForm] = useState({
+    nama_web: 'RuangHub',
     nama_instansi: 'RuangHub Space & Convention',
     jam_buka: '07:00',
     jam_tutup: '21:00',
@@ -27,6 +38,7 @@ export function SettingsPage() {
     zona_waktu: 'Asia/Jakarta',
   });
   const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [testingNotif, setTestingNotif] = useState(false);
 
   useEffect(() => {
@@ -58,6 +70,39 @@ export function SettingsPage() {
       toast.error(err.message || 'Gagal menyimpan pengaturan.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleUploadLogo = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error('Ukuran file logo maksimal 4 MB.');
+      e.target.value = '';
+      return;
+    }
+    setUploadingLogo(true);
+    try {
+      const base64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const res = await api.uploadRoomImage(
+        base64,
+        file.name,
+        file.type,
+        form.nama_web || 'Logo',
+        'logo'
+      );
+      setForm((prev) => ({ ...prev, logo_url: res.url }));
+      toast.success('Logo web berhasil diunggah ke Google Drive! Klik Simpan Pengaturan untuk menerapkan.');
+    } catch (err) {
+      toast.error(err.message || 'Gagal mengunggah logo ke Google Drive.');
+    } finally {
+      setUploadingLogo(false);
+      e.target.value = '';
     }
   };
 
@@ -94,19 +139,90 @@ export function SettingsPage() {
         onSubmit={handleSubmit}
         className="space-y-5 rounded-3xl border border-slate-200/90 bg-white p-6 shadow-soft dark:border-navy-800 dark:bg-navy-900"
       >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-              Nama Instansi / Gedung
-            </label>
-            <input
-              type="text"
-              required
-              value={form.nama_instansi}
-              onChange={(e) => setForm({ ...form, nama_instansi: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm dark:border-navy-700 dark:bg-navy-950 dark:text-white"
-            />
+        {/* Identitas Brand: Nama Web & Upload Logo ke Google Drive */}
+        <div className="space-y-4 rounded-2xl border border-indigo-200/70 bg-gradient-to-r from-indigo-50/60 via-white to-emerald-50/40 p-4 dark:border-navy-700 dark:from-indigo-500/10 dark:via-navy-900 dark:to-emerald-500/5">
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-navy-950 shadow-sm dark:border-navy-700">
+              {form.logo_url ? (
+                <img
+                  src={form.logo_url}
+                  alt="Preview Logo Web"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <ImageIcon className="h-7 w-7 text-emerald-400" />
+              )}
+            </div>
+            <div className="flex-1 space-y-2">
+              <div>
+                <p className="text-sm font-extrabold text-navy-950 dark:text-white">
+                  Logo Website (Upload File ke Google Drive)
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Pilih file JPG, PNG, atau WEBP (maks. 4 MB). Logo otomatis tersimpan di folder
+                  Google Drive dan tampil di navbar, sidebar, serta halaman login.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-navy-900 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-navy-800 dark:bg-emerald-600 dark:hover:bg-emerald-500">
+                  {uploadingLogo ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="h-3.5 w-3.5" />
+                  )}
+                  {uploadingLogo ? 'Mengunggah Logo...' : 'Upload Logo Web'}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleUploadLogo}
+                    disabled={uploadingLogo}
+                    className="hidden"
+                  />
+                </label>
+                {form.logo_url && (
+                  <button
+                    type="button"
+                    onClick={() => setForm((prev) => ({ ...prev, logo_url: '' }))}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-400"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Pakai Logo Default
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                Nama Website / Aplikasi *
+              </label>
+              <input
+                type="text"
+                required
+                value={form.nama_web}
+                onChange={(e) => setForm({ ...form, nama_web: e.target.value })}
+                placeholder="Contoh: RuangHub atau HIM Booking"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                Nama Instansi / Gedung *
+              </label>
+              <input
+                type="text"
+                required
+                value={form.nama_instansi}
+                onChange={(e) => setForm({ ...form, nama_instansi: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
               Email Admin Penerima Notifikasi (bisa banyak, pisah koma)
@@ -116,6 +232,17 @@ export function SettingsPage() {
               value={form.email_admin}
               onChange={(e) => setForm({ ...form, email_admin: e.target.value })}
               placeholder="admin1@perusahaan.co.id, admin2@perusahaan.co.id"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              Zona Waktu
+            </label>
+            <input
+              type="text"
+              value={form.zona_waktu}
+              onChange={(e) => setForm({ ...form, zona_waktu: e.target.value })}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm dark:border-navy-700 dark:bg-navy-950 dark:text-white"
             />
           </div>
@@ -207,32 +334,6 @@ export function SettingsPage() {
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm dark:border-navy-700 dark:bg-navy-950 dark:text-white"
             />
             <p className="mt-1 text-[11px] text-slate-400">Minimum 3 detik (default 5 detik).</p>
-          </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-              URL Logo Kustom (opsional)
-            </label>
-            <input
-              type="url"
-              value={form.logo_url}
-              onChange={(e) => setForm({ ...form, logo_url: e.target.value })}
-              placeholder="https://... (kosongkan untuk logo default RuangHub)"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm dark:border-navy-700 dark:bg-navy-950 dark:text-white"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-              Zona Waktu
-            </label>
-            <input
-              type="text"
-              value={form.zona_waktu}
-              onChange={(e) => setForm({ ...form, zona_waktu: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm dark:border-navy-700 dark:bg-navy-950 dark:text-white"
-            />
           </div>
         </div>
 

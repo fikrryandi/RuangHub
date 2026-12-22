@@ -899,6 +899,8 @@ function handleExtendBooking(body) {
   var newJamSelesai = normalizeTimeStr(body.jam_selesai);
   var catatan = sanitizeText(body.catatan_admin || '', 300);
   var overrideFlag = Boolean(body.override) && user.role === 'superadmin';
+  // Default true: jadwal pemesan berikutnya di ruangan & tanggal yang sama mundur otomatis secara berantai
+  var autoShift = body.auto_shift !== false;
 
   if (!bookingId || !newJamSelesai) {
     return { ok: false, error: 'booking_id dan estimasi jam_selesai baru wajib diisi.' };
@@ -908,9 +910,17 @@ function handleExtendBooking(body) {
   if (!lock.tryLock(15000)) return { ok: false, error: 'Server sibuk.' };
 
   try {
-    var found = findBookingRowById(bookingId);
-    if (!found) return { ok: false, error: 'Booking tidak ditemukan.' };
-    var b = found.booking;
+    var sheet = getSheet(SHEET_NAMES.BOOKINGS);
+    var allRows = readSheetObjects(sheet, HEADERS.Bookings);
+    var targetIdx = -1;
+    for (var idx = 0; idx < allRows.length; idx++) {
+      if (String(allRows[idx].id) === bookingId) {
+        targetIdx = idx;
+        break;
+      }
+    }
+    if (targetIdx === -1) return { ok: false, error: 'Booking tidak ditemukan.' };
+    var b = allRows[targetIdx];
 
     if (['pending', 'approved', 'berlangsung'].indexOf(b.status) === -1) {
       return { ok: false, error: 'Jam selesai hanya dapat diubah pada booking aktif.' };
@@ -942,14 +952,85 @@ function handleExtendBooking(body) {
     var newBlockEnd = Math.min(newEndMin + toleransiMin, closeMin);
     var newBlockStr = minutesToTime(newBlockEnd);
 
+    // Kumpulkan booking berikutnya di ruangan & tanggal yang sama (pending / approved) untuk dicek atau digeser mundur otomatis
+    var subsequentItems = [];
+    for (var j = 0; j < allRows.length; j++) {
+      var other = allRows[j];
+      if (other.id === b.id) continue;
+      if (other.room_id !== b.room_id || other.tanggal !== b.tanggal) continue;
+      if (BLOCKING_STATUSES.indexOf(other.status) === -1) continue;
+
+      var otherStart = timeToMinutes(other.jam_mulai);
+      if (otherStart >= startMin && other.status !== 'berlangsung') {
+        subsequentItems.push({ rowIndex: j + 2, booking: other });
+      }
+    }
+    subsequentItems.sort(function (a, c) {
+      return timeToMinutes(a.booking.jam_mulai) - timeToMinutes(c.booking.jam_mulai);
+    });
+
+    var shiftPlan = [];
+    if (autoShift && subsequentItems.length > 0) {
+      var cursorBlockEnd = newBlockEnd;
+      for (var s = 0; s < subsequentItems.length; s++) {
+        var item = subsequentItems[s];
+        var nextB = item.booking;
+        var origStart = timeToMinutes(nextB.jam_mulai);
+        var origEnd = timeToMinutes(nextB.jam_selesai);
+        var origDur = Math.max(15, origEnd - origStart);
+
+        if (origStart < cursorBlockEnd) {
+          var shiftedStart = cursorBlockEnd;
+          var shiftedEnd = shiftedStart + origDur;
+          if (!overrideFlag && shiftedEnd > closeMin) {
+            return {
+              ok: false,
+              error:
+                'Tidak dapat menggeser jadwal ' +
+                nextB.nama_pemesan +
+                ' (' +
+                nextB.kode_booking +
+                ') karena akan melewati jam tutup operasional (' +
+                settings.jam_tutup +
+                ' WIB).',
+            };
+          }
+          var shiftedBlock = Math.min(shiftedEnd + toleransiMin, closeMin);
+          shiftPlan.push({
+            rowIndex: item.rowIndex,
+            booking: nextB,
+            old_mulai: nextB.jam_mulai,
+            old_selesai: nextB.jam_selesai,
+            new_mulai: minutesToTime(shiftedStart),
+            new_selesai: minutesToTime(shiftedEnd),
+            new_blokir: minutesToTime(shiftedBlock),
+          });
+          cursorBlockEnd = shiftedBlock;
+        } else {
+          var nextOrigBlock = Math.min(
+            timeToMinutes(nextB.jam_blokir_sampai || nextB.jam_selesai),
+            closeMin
+          );
+          if (nextOrigBlock > cursorBlockEnd) cursorBlockEnd = nextOrigBlock;
+        }
+      }
+    }
+
+    // Cek konflik jika autoShift dimatikan, atau cek konflik dengan booking sebelum/lainnya & jadwal tetap
     if (!overrideFlag) {
-      var allBookings = getAllBookings();
+      var shiftedIds = {};
+      shiftPlan.forEach(function (sp) {
+        shiftedIds[sp.booking.id] = true;
+      });
+      var filteredBookings = allRows.filter(function (row) {
+        return !shiftedIds[row.id];
+      });
       var conflict = checkBookingConflict({
         roomId: b.room_id,
         tanggal: b.tanggal,
         startMin: startMin,
         blockUntilMin: newBlockEnd,
-        allBookings: allBookings,
+        allBookings: filteredBookings,
         settings: settings,
         now: new Date(),
         excludeBookingId: b.id,
@@ -963,12 +1044,53 @@ function handleExtendBooking(body) {
     var note = b.catatan_admin ? b.catatan_admin + ' | ' : '';
     note += 'Perpanjang s/d ' + newJamSelesai + (catatan ? ' (' + catatan + ')' : '');
 
-    updateBookingFieldsByRow(found.rowIndex, {
+    // 1. Simpan perpanjangan pemesan pertama
+    updateBookingFieldsByRow(targetIdx + 2, {
       jam_selesai: newJamSelesai,
       jam_blokir_sampai: newBlockStr,
       catatan_admin: escapeFormula(note),
       updated_at: nowIso,
     });
+
+    // 2. Terapkan pergeseran mundur otomatis untuk seluruh pemesan berikutnya yang terdampak
+    var shiftedSummary = [];
+    for (var p = 0; p < shiftPlan.length; p++) {
+      var sp = shiftPlan[p];
+      var prevNote = sp.booking.catatan_admin ? sp.booking.catatan_admin + ' | ' : '';
+      var shiftReason =
+        'Digeser otomatis dari ' +
+        sp.old_mulai +
+        '-' +
+        sp.old_selesai +
+        ' menjadi ' +
+        sp.new_mulai +
+        '-' +
+        sp.new_selesai +
+        ' WIB akibat perpanjangan ' +
+        b.nama_pemesan +
+        ' (' +
+        b.kode_booking +
+        ')';
+
+      updateBookingFieldsByRow(sp.rowIndex, {
+        jam_mulai: sp.new_mulai,
+        jam_selesai: sp.new_selesai,
+        jam_blokir_sampai: sp.new_blokir,
+        catatan_admin: escapeFormula(prevNote + shiftReason),
+        updated_at: nowIso,
+      });
+
+      writeLog(user.username, 'AUTO_SHIFT_BOOKING', sp.booking.kode_booking + ' | ' + shiftReason);
+      shiftedSummary.push({
+        id: sp.booking.id,
+        kode_booking: sp.booking.kode_booking,
+        nama_pemesan: sp.booking.nama_pemesan,
+        old_mulai: sp.old_mulai,
+        old_selesai: sp.old_selesai,
+        new_mulai: sp.new_mulai,
+        new_selesai: sp.new_selesai,
+      });
+    }
 
     writeLog(
       user.username,
@@ -980,14 +1102,17 @@ function handleExtendBooking(body) {
         newJamSelesai +
         ' (blokir s/d ' +
         newBlockStr +
-        ')'
+        ')' +
+        (shiftedSummary.length > 0 ? ' | Menggeser ' + shiftedSummary.length + ' booking berikutnya' : '')
     );
+
     var newVer = bumpDataVersion();
     return {
       ok: true,
       data_version: newVer,
       jam_selesai: newJamSelesai,
       jam_blokir_sampai: newBlockStr,
+      shifted_bookings: shiftedSummary,
     };
   } finally {
     lock.releaseLock();

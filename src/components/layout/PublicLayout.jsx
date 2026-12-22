@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { Sun, Moon, Menu, X, SearchCheck, Building2, ShieldCheck, AlertCircle } from 'lucide-react';
 import { Logo } from '../common/Logo';
@@ -12,6 +12,11 @@ export function PublicLayout() {
   const { apiConfigured } = useLiveData();
   const { settings } = usePublicLiveData();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const webName = settings.nama_web || 'RuangHub';
+
+  useEffect(() => {
+    document.title = `${webName} — Booking Ruangan Realtime`;
+  }, [webName]);
 
   const navLinkClass = ({ isActive }) =>
     `inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
@@ -28,7 +33,7 @@ export function PublicLayout() {
         <div className="mx-auto flex h-16 w-full items-center justify-between gap-2 px-3 sm:px-6 lg:px-8 xl:px-10">
           <div className="flex items-center gap-3 md:gap-6">
             <Link to="/" className="shrink-0 focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-xl">
-              <Logo size="sm" customLogoUrl={settings.logo_url} />
+              <Logo size="sm" customLogoUrl={settings.logo_url} appName={webName} />
             </Link>
 
             <nav className="hidden md:flex items-center gap-1" aria-label="Navigasi utama">
@@ -129,9 +134,9 @@ export function PublicLayout() {
         <div className="mx-auto w-full px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
           <div className="grid gap-8 md:grid-cols-3">
             <div className="space-y-3">
-              <Logo size="md" showTagline customLogoUrl={settings.logo_url} />
+              <Logo size="md" showTagline customLogoUrl={settings.logo_url} appName={webName} />
               <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                {settings.nama_instansi || 'RuangHub'} — Platform pemesanan ruangan modern dengan
+                {settings.nama_instansi || webName} — Platform pemesanan ruangan modern dengan
                 ketersediaan realtime, sistem anti-bentrok otomatis, serta check-in &amp; checkout mandiri.
               </p>
             </div>
@@ -182,7 +187,7 @@ export function PublicLayout() {
           </div>
 
           <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-slate-100 pt-6 text-xs text-slate-500 dark:border-navy-800 dark:text-slate-400 sm:flex-row">
-            <p>&copy; {new Date().getFullYear()} RuangHub. Seluruh hak cipta dilindungi.</p>
+            <p>&copy; {new Date().getFullYear()} {webName}. Seluruh hak cipta dilindungi.</p>
             <p>Sistem Booking Ruangan Realtime • Zona Waktu Asia/Jakarta (WIB)</p>
           </div>
         </div>

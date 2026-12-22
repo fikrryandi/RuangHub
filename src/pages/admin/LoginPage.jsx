@@ -7,11 +7,14 @@ import { RealtimeClock } from '../../components/common/RealtimeClock';
 import { LiveIndicator } from '../../components/common/LiveIndicator';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+import { usePublicLiveData } from '../../hooks/useLiveData';
 
 export function LoginPage() {
   const { isAuthenticated, login } = useAuth();
   const { toast } = useToast();
+  const { settings } = usePublicLiveData();
   const navigate = useNavigate();
+  const webName = settings.nama_web || 'RuangHub';
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -49,7 +52,7 @@ export function LoginPage() {
         <div className="h-1 w-full bg-gradient-to-r from-emerald-400 via-sky-400 to-gold-400" />
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
           <Link to="/" className="[&_span]:!text-white">
-            <Logo size="sm" />
+            <Logo size="sm" customLogoUrl={settings.logo_url} appName={webName} />
           </Link>
           <div className="flex items-center gap-2">
             <RealtimeClock />
@@ -69,7 +72,7 @@ export function LoginPage() {
               <ShieldCheck className="h-7 w-7" />
             </div>
             <h1 className="mt-4 text-2xl font-extrabold text-navy-950 dark:text-white">
-              Portal Admin RuangHub
+              Portal Admin {webName}
             </h1>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Masuk dengan akun Admin atau Super Admin untuk mengelola ruangan &amp; jadwal.

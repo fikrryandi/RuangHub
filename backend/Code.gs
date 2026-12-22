@@ -83,6 +83,8 @@ function doPost(e) {
         return jsonResponse(handleLogout(body));
       case 'me':
         return jsonResponse(handleMe(body));
+      case 'updateOwnProfile':
+        return jsonResponse(handleUpdateOwnProfile(body));
 
       // --- Admin & Superadmin ---
       case 'getAdminDashboard':

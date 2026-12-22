@@ -213,6 +213,7 @@ function getSettingsMap() {
 function getPublicSettingsMap() {
   var s = getSettingsMap();
   return {
+    nama_web: s.nama_web || 'RuangHub',
     nama_instansi: s.nama_instansi,
     jam_buka: s.jam_buka,
     jam_tutup: s.jam_tutup,

@@ -1,14 +1,16 @@
-export function Logo({ size = 'md', showTagline = false, customLogoUrl = '' }) {
+export function Logo({ size = 'md', showTagline = false, customLogoUrl = '', appName = 'RuangHub' }) {
   const iconSize = size === 'sm' ? 'h-8 w-8' : size === 'lg' ? 'h-11 w-11' : 'h-9 w-9';
   const textSize = size === 'sm' ? 'text-base' : size === 'lg' ? 'text-2xl' : 'text-lg';
+  const cleanName = String(appName || 'RuangHub').trim() || 'RuangHub';
+  const isDefaultRuangHub = cleanName.toLowerCase() === 'ruanghub';
 
   return (
     <div className="inline-flex items-center gap-2.5 select-none">
       {customLogoUrl ? (
         <img
           src={customLogoUrl}
-          alt="Logo RuangHub"
-          className={`${iconSize} rounded-xl object-cover ring-1 ring-slate-200 dark:ring-navy-700`}
+          alt={`Logo ${cleanName}`}
+          className={`${iconSize} shrink-0 rounded-xl object-cover ring-1 ring-slate-200 dark:ring-navy-700`}
         />
       ) : (
         <div
@@ -24,9 +26,15 @@ export function Logo({ size = 'md', showTagline = false, customLogoUrl = '' }) {
         </div>
       )}
       <div className="leading-tight">
-        <span className={`${textSize} font-extrabold tracking-tight text-navy-950 dark:text-white`}>
-          Ruang<span className="text-emerald-600 dark:text-emerald-400">Hub</span>
-        </span>
+        {isDefaultRuangHub ? (
+          <span className={`${textSize} font-extrabold tracking-tight text-navy-950 dark:text-white`}>
+            Ruang<span className="text-emerald-600 dark:text-emerald-400">Hub</span>
+          </span>
+        ) : (
+          <span className={`${textSize} font-extrabold tracking-tight text-navy-950 dark:text-white`}>
+            {cleanName}
+          </span>
+        )}
         {showTagline && (
           <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
             Booking Ruangan Realtime

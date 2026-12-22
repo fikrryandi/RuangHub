@@ -71,6 +71,15 @@ export function AuthProvider({ children }) {
     return res.user;
   };
 
+  const updateUserProfile = useCallback((nextUser) => {
+    setUser(nextUser);
+    try {
+      localStorage.setItem(USER_CACHE_KEY, JSON.stringify(nextUser));
+    } catch {
+      // Abaikan
+    }
+  }, []);
+
   const logout = async () => {
     try {
       await api.logout();
@@ -91,6 +100,7 @@ export function AuthProvider({ children }) {
         isAdmin: user?.role === 'admin' || user?.role === 'superadmin',
         login,
         logout,
+        updateUserProfile,
       }}
     >
       {children}

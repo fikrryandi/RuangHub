@@ -224,6 +224,7 @@ function handleUploadRoomImage(body) {
   var mimeType = String(body.mime_type || 'image/jpeg');
   var rawName = sanitizeText(body.file_name || 'dokumentasi.jpg', 100);
   var roomName = sanitizeText(body.room_name || 'Ruangan', 60);
+  var category = String(body.category || 'room').toLowerCase(); // room | logo | avatar
 
   if (!base64Data) {
     return { ok: false, error: 'Data gambar tidak boleh kosong.' };
@@ -241,26 +242,34 @@ function handleUploadRoomImage(body) {
   // Wajib terotorisasi dan mengarah ke folder Google Drive dokumentasi resmi
   var folder = getDocumentationDriveFolder();
 
-  var safeRoomSlug = roomName.replace(/[^a-zA-Z0-9\s-]/g, '').trim().replace(/\s+/g, '_') || 'Ruangan';
+  var labelPrefix =
+    category === 'logo'
+      ? 'Logo_Web'
+      : category === 'avatar'
+      ? 'Profil_' + cleanKey(user.username)
+      : roomName.replace(/[^a-zA-Z0-9\s-]/g, '').trim().replace(/\s+/g, '_') || 'Ruangan';
   var safeFileName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_');
   var stamp = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyyMMdd_HHmmss');
-  var finalFileName = 'RuangHub_' + safeRoomSlug + '_' + stamp + '_' + safeFileName;
+  var finalFileName = 'RuangHub_' + labelPrefix + '_' + stamp + '_' + safeFileName;
 
   var blob = Utilities.newBlob(decoded, mimeType, finalFileName);
   var file = folder.createFile(blob);
 
-  // Set akses lihat via link agar foto langsung tampil di katalog publik RuangHub
+  // Set akses lihat via link agar foto langsung tampil di RuangHub
   try {
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   } catch (shareErr) {
-    // Jika kebijakan domain membatasi ANYONE_WITH_LINK, file tetap tersimpan di folder tujuan
     Logger.log('Peringatan sharing file Drive: ' + shareErr.message);
   }
 
   var imageUrl = 'https://lh3.googleusercontent.com/d/' + file.getId();
   writeLog(
     user.username,
-    'UPLOAD_ROOM_IMAGE',
+    category === 'logo'
+      ? 'UPLOAD_WEB_LOGO'
+      : category === 'avatar'
+      ? 'UPLOAD_PROFILE_AVATAR'
+      : 'UPLOAD_ROOM_IMAGE',
     finalFileName +
       ' -> Folder "' +
       folder.getName() +

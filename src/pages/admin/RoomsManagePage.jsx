@@ -446,19 +446,25 @@ export function RoomsManagePage() {
             />
           </div>
 
-          {/* URL Gambar + Upload Google Drive */}
-          <div>
-            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-              <label className="font-bold text-slate-700 dark:text-slate-200">
-                Dokumentasi / Foto Ruangan (otomatis masuk folder Google Drive)
-              </label>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-navy-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-navy-800 dark:bg-emerald-600">
+          {/* Upload File Dokumentasi / Foto Ruangan ke Google Drive (Tanpa Input Link Manual) */}
+          <div className="space-y-3 rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/40 p-4 dark:border-emerald-500/30 dark:bg-emerald-500/5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-extrabold text-slate-800 dark:text-white">
+                  Dokumentasi / Foto Ruangan (Upload File ke Google Drive)
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Pilih 1 atau banyak file JPG, PNG, atau WEBP (maks. 4 MB/foto). Otomatis masuk ke
+                  folder Google Drive dokumentasi resmi.
+                </p>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-navy-900 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-navy-800 dark:bg-emerald-600 dark:hover:bg-emerald-500">
                 {uploading ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <Upload className="h-3.5 w-3.5" />
                 )}
-                {uploading ? uploadProgress || 'Mengunggah...' : 'Upload Foto ke Google Drive'}
+                {uploading ? uploadProgress || 'Mengunggah...' : 'Pilih & Upload Foto'}
                 <input
                   type="file"
                   multiple
@@ -469,15 +475,9 @@ export function RoomsManagePage() {
                 />
               </label>
             </div>
-            <textarea
-              rows={2}
-              value={form.gambar}
-              onChange={(e) => setForm({ ...form, gambar: e.target.value })}
-              placeholder="URL foto otomatis terisi setelah upload ke Google Drive, atau tempel URL manual (pisah koma)..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
-            />
-            {form.gambar && (
-              <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+
+            {form.gambar ? (
+              <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
                 {form.gambar
                   .split(',')
                   .map((s) => s.trim())
@@ -485,20 +485,28 @@ export function RoomsManagePage() {
                   .map((url, idx) => (
                     <div
                       key={`${url}-${idx}`}
-                      className="group relative h-16 w-24 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-navy-700"
+                      className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-navy-700"
                     >
-                      <img src={url} alt="" className="h-full w-full object-cover" />
+                      <img src={url} alt={`Foto ${idx + 1}`} className="h-full w-full object-cover" />
+                      <span className="absolute bottom-1 left-1 rounded-md bg-navy-950/75 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        #{idx + 1}
+                      </span>
                       <button
                         type="button"
                         onClick={() => handleRemoveImageUrl(idx)}
                         aria-label="Hapus foto dari daftar"
-                        className="absolute right-1 top-1 rounded-full bg-navy-950/80 p-0.5 text-white opacity-90 transition hover:bg-rose-600"
+                        className="absolute right-1 top-1 rounded-full bg-navy-950/85 p-1 text-white opacity-95 transition hover:bg-rose-600"
                       >
                         <X className="h-3 w-3" />
                       </button>
                     </div>
                   ))}
               </div>
+            ) : (
+              <p className="rounded-xl bg-white/80 py-4 text-center text-[11px] font-medium text-slate-400 dark:bg-navy-900/60">
+                Belum ada foto ruangan diunggah. Klik tombol &ldquo;Pilih &amp; Upload Foto&rdquo; di
+                atas.
+              </p>
             )}
           </div>
 

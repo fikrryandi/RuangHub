@@ -252,6 +252,7 @@ export const api = {
   login: (username, password) => requestPost('login', { username, password }, false),
   logout: () => requestPost('logout', {}, true),
   me: () => requestPost('me', {}, true),
+  updateOwnProfile: (payload) => requestPost('updateOwnProfile', payload, true),
 
   // --- Admin & Superadmin ---
   getAdminDashboard: () => requestPost('getAdminDashboard', {}, true),
@@ -263,13 +264,28 @@ export const api = {
     requestPost('adminCheckout', { booking_id, alasan }, true),
   markNoShow: (booking_id, catatan = '') =>
     requestPost('markNoShow', { booking_id, catatan }, true),
-  extendBooking: (booking_id, jam_selesai, catatan_admin = '', override = false) =>
-    requestPost('extendBooking', { booking_id, jam_selesai, catatan_admin, override }, true),
+  extendBooking: (
+    booking_id,
+    jam_selesai,
+    catatan_admin = '',
+    override = false,
+    auto_shift = true
+  ) =>
+    requestPost(
+      'extendBooking',
+      { booking_id, jam_selesai, catatan_admin, override, auto_shift },
+      true
+    ),
   createManualBooking: (payload) => requestPost('createManualBooking', payload, true),
   saveRoom: (payload) => requestPost('saveRoom', payload, true),
   toggleRoomStatus: (room_id) => requestPost('toggleRoomStatus', { room_id }, true),
-  uploadRoomImage: (base64, file_name, mime_type, room_name = '') =>
-    requestPost('uploadRoomImage', { base64, file_name, mime_type, room_name }, true, 45000),
+  uploadRoomImage: (base64, file_name, mime_type, room_name = '', category = 'room') =>
+    requestPost(
+      'uploadRoomImage',
+      { base64, file_name, mime_type, room_name, category },
+      true,
+      45000
+    ),
   checkDriveAccess: () => requestPost('checkDriveAccess', {}, true),
 
   // --- Khusus Superadmin ---

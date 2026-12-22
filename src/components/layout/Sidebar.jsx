@@ -9,6 +9,7 @@ import {
   Building2,
   CalendarPlus,
   Users,
+  UserCog,
   BarChart3,
   ScrollText,
   Settings,
@@ -30,6 +31,7 @@ export function Sidebar({
   activeRoomsCount = 0,
   overdueCount = 0,
   logoUrl = '',
+  appName = 'RuangHub',
 }) {
   useEffect(() => {
     if (!mobileOpen) return;
@@ -82,14 +84,25 @@ export function Sidebar({
       icon: CalendarPlus,
       iconColor: 'text-pink-400',
     },
+    {
+      to: '/admin/laporan',
+      label: 'Laporan',
+      icon: BarChart3,
+      iconColor: 'text-gold-400',
+    },
+    {
+      to: '/admin/profil',
+      label: 'Pengaturan Akun',
+      icon: UserCog,
+      iconColor: 'text-cyan-300',
+    },
   ];
 
   const superAdminMenu = [
     { to: '/admin/jadwal-tetap', label: 'Jadwal Tetap', icon: Repeat, iconColor: 'text-violet-400' },
     { to: '/admin/kelola-admin', label: 'Kelola Admin', icon: Users, iconColor: 'text-cyan-400' },
-    { to: '/admin/laporan', label: 'Laporan', icon: BarChart3, iconColor: 'text-gold-400' },
     { to: '/admin/log', label: 'Log Aktivitas', icon: ScrollText, iconColor: 'text-indigo-400' },
-    { to: '/admin/pengaturan', label: 'Pengaturan', icon: Settings, iconColor: 'text-emerald-400' },
+    { to: '/admin/pengaturan', label: 'Pengaturan Web', icon: Settings, iconColor: 'text-emerald-400' },
   ];
 
   const renderNavItem = (item, isCompact = false, closeOnClick = false) => {
@@ -164,12 +177,22 @@ export function Sidebar({
         }`}
       >
         {isCompact ? (
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/20 to-gold-500/20 ring-1 ring-gold-400/50">
-            <span className="text-sm font-black text-emerald-300">RH</span>
-          </div>
+          logoUrl ? (
+            <img
+              src={logoUrl}
+              alt={appName}
+              className="h-9 w-9 rounded-xl object-cover ring-1 ring-gold-400/50"
+            />
+          ) : (
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/20 to-gold-500/20 ring-1 ring-gold-400/50">
+              <span className="text-sm font-black text-emerald-300">
+                {String(appName || 'RH').slice(0, 2).toUpperCase()}
+              </span>
+            </div>
+          )
         ) : (
           <div className="[&_span]:!text-white">
-            <Logo size="sm" customLogoUrl={logoUrl} />
+            <Logo size="sm" customLogoUrl={logoUrl} appName={appName} />
           </div>
         )}
         {isMobile && (

@@ -27,6 +27,7 @@ import { ReportsPage } from './pages/admin/ReportsPage';
 import { LogsPage } from './pages/admin/LogsPage';
 import { SettingsPage } from './pages/admin/SettingsPage';
 import { RecurringSchedulesPage } from './pages/admin/RecurringSchedulesPage';
+import { ProfilePage } from './pages/admin/ProfilePage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -94,6 +95,8 @@ export default function App() {
                       <Route path="kalender" element={<CalendarPage />} />
                       <Route path="ruangan" element={<RoomsManagePage />} />
                       <Route path="buat-booking" element={<ManualBookingPage />} />
+                      <Route path="laporan" element={<ReportsPage />} />
+                      <Route path="profil" element={<ProfilePage />} />
 
                       {/* Khusus Super Admin */}
                       <Route
@@ -109,14 +112,6 @@ export default function App() {
                         element={
                           <ProtectedRoute requireSuperAdmin>
                             <AdminsManagePage />
-                          </ProtectedRoute>
-                        }
-                      />
-                      <Route
-                        path="laporan"
-                        element={
-                          <ProtectedRoute requireSuperAdmin>
-                            <ReportsPage />
                           </ProtectedRoute>
                         }
                       />

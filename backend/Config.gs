@@ -61,7 +61,7 @@ var HEADERS = {
     'created_at',
     'updated_at',
   ],
-  Users: ['id', 'nama', 'username', 'password_hash', 'role', 'status'],
+  Users: ['id', 'nama', 'username', 'password_hash', 'role', 'status', 'avatar_url'],
   Sessions: ['token', 'user_id', 'expired_at'],
   Logs: ['timestamp', 'user', 'aksi', 'detail'],
   Settings: ['key', 'value'],
@@ -96,6 +96,7 @@ var VALID_STATUSES = [
 ];
 
 var DEFAULT_SETTINGS = {
+  nama_web: 'RuangHub',
   nama_instansi: 'RuangHub Space & Convention',
   jam_buka: '07:00',
   jam_tutup: '21:00',

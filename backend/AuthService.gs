@@ -5,6 +5,17 @@
  * ============================================================================
  */
 
+function ensureUsersAvatarColumn(sheet) {
+  if (sheet.getLastColumn() < HEADERS.Users.length) {
+    sheet.getRange(1, HEADERS.Users.length).setValue('avatar_url');
+    sheet
+      .getRange(1, HEADERS.Users.length)
+      .setBackground('#0b172a')
+      .setFontColor('#ffffff')
+      .setFontWeight('bold');
+  }
+}
+
 function handleLogin(body) {
   var username = String(body.username || '').trim().toLowerCase();
   var password = String(body.password || '');
@@ -62,6 +73,7 @@ function handleLogin(body) {
       nama: matched.nama,
       username: matched.username,
       role: matched.role,
+      avatar_url: matched.avatar_url || '',
     },
   };
 }
@@ -90,6 +102,7 @@ function handleMe(body) {
       nama: user.nama,
       username: user.username,
       role: user.role,
+      avatar_url: user.avatar_url || '',
     },
   };
 }
@@ -137,9 +150,91 @@ function verifySessionToken(token) {
     nama: user.nama,
     username: user.username,
     role: user.role,
+    avatar_url: user.avatar_url || '',
   };
   putCachedJson(cacheKey, { user: safeUser, expired_at: validSess.expired_at }, 300);
   return safeUser;
+}
+
+/**
+ * Pengaturan akun sendiri untuk Admin & Super Admin (ubah nama, foto profil, & password).
+ */
+function handleUpdateOwnProfile(body) {
+  var actor = requireAuth(body.token, ['admin', 'superadmin']);
+  var nama = sanitizeText(body.nama, 100);
+  var avatarUrl = body.avatar_url !== undefined ? sanitizeText(body.avatar_url, 500) : undefined;
+  var currentPassword = String(body.current_password || '');
+  var newPassword = String(body.new_password || '');
+
+  if (!nama) {
+    return { ok: false, error: 'Nama lengkap wajib diisi.' };
+  }
+
+  var sheet = getSheet(SHEET_NAMES.USERS);
+  ensureUsersAvatarColumn(sheet);
+  var data = sheet.getRange(1, 1, sheet.getLastRow(), HEADERS.Users.length).getValues();
+
+  for (var i = 1; i < data.length; i++) {
+    if (String(data[i][0]) === actor.id) {
+      var existingHash = String(data[i][3] || '');
+      var nextHash = existingHash;
+      var passwordChanged = false;
+
+      if (newPassword) {
+        if (!currentPassword) {
+          return { ok: false, error: 'Masukkan password saat ini untuk mengganti password.' };
+        }
+        if (!verifySecret(currentPassword, existingHash)) {
+          return { ok: false, error: 'Password saat ini tidak sesuai.' };
+        }
+        if (newPassword.length < 6) {
+          return { ok: false, error: 'Password baru minimal 6 karakter.' };
+        }
+        nextHash = hashSecret(newPassword);
+        passwordChanged = true;
+      }
+
+      var nextAvatar = avatarUrl !== undefined ? avatarUrl : String(data[i][6] || '');
+      sheet
+        .getRange(i + 1, 1, 1, HEADERS.Users.length)
+        .setValues([
+          [
+            actor.id,
+            escapeFormula(nama),
+            data[i][2],
+            nextHash,
+            data[i][4],
+            data[i][5],
+            escapeFormula(nextAvatar),
+          ],
+        ]);
+
+      // Perbarui cache sesi token aktif agar perubahan profil langsung terasa
+      var cleanTok = String(body.token || '').trim();
+      if (cleanTok) {
+        CacheService.getScriptCache().remove('sess_' + cleanTok.slice(0, 32));
+      }
+
+      writeLog(
+        actor.username,
+        'UPDATE_OWN_PROFILE',
+        'Memperbarui profil sendiri' + (passwordChanged ? ' (+ ganti password)' : '')
+      );
+
+      return {
+        ok: true,
+        data_version: bumpDataVersion(),
+        user: {
+          id: actor.id,
+          nama: nama,
+          username: String(data[i][2]),
+          role: String(data[i][4]),
+          avatar_url: nextAvatar,
+        },
+      };
+    }
+  }
+  return { ok: false, error: 'Data akun tidak ditemukan.' };
 }
 
 function removeSessionToken(token) {
@@ -188,6 +283,7 @@ function handleGetUsers(body) {
       username: u.username,
       role: u.role,
       status: u.status,
+      avatar_url: u.avatar_url || '',
     };
   });
   return { ok: true, users: users, data_version: getDataVersion() };
@@ -210,7 +306,8 @@ function handleSaveUser(body) {
   }
 
   var sheet = getSheet(SHEET_NAMES.USERS);
-  var data = sheet.getDataRange().getValues();
+  ensureUsersAvatarColumn(sheet);
+  var data = sheet.getRange(1, 1, sheet.getLastRow(), HEADERS.Users.length).getValues();
 
   for (var j = 1; j < data.length; j++) {
     if (String(data[j][2]).toLowerCase() === username && String(data[j][0]) !== userId) {
@@ -223,9 +320,12 @@ function handleSaveUser(body) {
       if (String(data[i][0]) === userId) {
         var existingHash = data[i][3];
         var nextHash = password ? hashSecret(password) : existingHash;
+        var existingAvatar = String(data[i][6] || '');
         sheet
           .getRange(i + 1, 1, 1, HEADERS.Users.length)
-          .setValues([[userId, escapeFormula(nama), username, nextHash, role, status]]);
+          .setValues([
+            [userId, escapeFormula(nama), username, nextHash, role, status, existingAvatar],
+          ]);
         if (password || status === 'nonaktif') {
           invalidateUserSessions(userId);
         }
@@ -241,7 +341,7 @@ function handleSaveUser(body) {
   }
 
   var newId = 'USR-' + Utilities.getUuid().slice(0, 6).toUpperCase();
-  sheet.appendRow([newId, escapeFormula(nama), username, hashSecret(password), role, status]);
+  sheet.appendRow([newId, escapeFormula(nama), username, hashSecret(password), role, status, '']);
   writeLog(actor.username, 'CREATE_USER', username + ' (' + role + ')');
   return { ok: true, id: newId, data_version: bumpDataVersion() };
 }

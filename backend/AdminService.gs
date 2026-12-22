@@ -191,7 +191,7 @@ function handleGetLogs(body) {
 }
 
 function handleGetReports(body) {
-  requireAuth(body.token, ['superadmin']);
+  requireAuth(body.token, ['admin', 'superadmin']);
   var startDate = String(body.start_date || '').trim();
   var endDate = String(body.end_date || '').trim();
 
