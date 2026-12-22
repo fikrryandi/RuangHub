@@ -150,7 +150,7 @@ export function HomePage() {
             >
               <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-bold text-emerald-300">
                 <Sparkles className="h-3.5 w-3.5 text-gold-400" />
-                {settings.nama_instansi || 'RuangHub'} • Ketersediaan Realtime
+                {settings.nama_instansi || settings.nama_web || 'Booking Ruangan'} • Ketersediaan Realtime
               </div>
 
               <h1 className="mt-3 text-2xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">
@@ -381,7 +381,7 @@ export function HomePage() {
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-2xl font-extrabold tracking-tight text-navy-950 dark:text-white">
-              Pilihan Ruangan RuangHub
+              Pilihan Ruangan
             </h2>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
               Menampilkan <strong>{enrichedRooms.length}</strong> ruangan ({availableCount} tersedia
@@ -398,7 +398,7 @@ export function HomePage() {
           </div>
         ) : isError && rooms.length === 0 ? (
           <EmptyState
-            title="Sedang Menyambungkan ke Server RuangHub..."
+            title="Sedang Menyambungkan ke Server..."
             description="Koneksi ke server sedang dipulihkan secara otomatis. Daftar ruangan akan tampil segera setelah jaringan stabil."
           />
         ) : enrichedRooms.length === 0 ? (
@@ -440,7 +440,7 @@ export function HomePage() {
               Alur Penggunaan
             </span>
             <h2 className="mt-1 text-2xl font-extrabold text-navy-950 dark:text-white">
-              3 Langkah Mudah Menggunakan RuangHub
+              3 Langkah Mudah Memesan Ruangan
             </h2>
           </div>
 

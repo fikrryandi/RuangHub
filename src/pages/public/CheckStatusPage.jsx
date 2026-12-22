@@ -250,13 +250,13 @@ export function CheckStatusPage() {
             <strong className="text-emerald-700 dark:text-emerald-400">
               langsung berstatus Tersedia
             </strong>{' '}
-            di seluruh layar RuangHub.
+            di seluruh layar secara realtime.
           </p>
           <Link
             to="/"
             className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
           >
-            Kembali ke Beranda RuangHub
+            Kembali ke Beranda
           </Link>
         </motion.div>
       )}
