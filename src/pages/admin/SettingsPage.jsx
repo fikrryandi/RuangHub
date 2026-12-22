@@ -21,8 +21,8 @@ export function SettingsPage() {
   const { toast } = useToast();
 
   const [form, setForm] = useState({
-    nama_web: 'RuangHub',
-    nama_instansi: 'RuangHub Space & Convention',
+    nama_web: 'Booking Room',
+    nama_instansi: 'PT. Handal Indonesia Motor',
     jam_buka: '07:00',
     jam_tutup: '21:00',
     max_durasi_jam: '8',
@@ -142,16 +142,12 @@ export function SettingsPage() {
         {/* Identitas Brand: Nama Web & Upload Logo ke Google Drive */}
         <div className="space-y-4 rounded-2xl border border-indigo-200/70 bg-gradient-to-r from-indigo-50/60 via-white to-emerald-50/40 p-4 dark:border-navy-700 dark:from-indigo-500/10 dark:via-navy-900 dark:to-emerald-500/5">
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-navy-950 shadow-sm dark:border-navy-700">
-              {form.logo_url ? (
-                <img
-                  src={form.logo_url}
-                  alt="Preview Logo Web"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <ImageIcon className="h-7 w-7 text-emerald-400" />
-              )}
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-1 shadow-sm dark:border-navy-700">
+              <img
+                src={form.logo_url || '/favicon.png'}
+                alt="Preview Logo Web"
+                className="h-full w-full rounded-xl object-contain"
+              />
             </div>
             <div className="flex-1 space-y-2">
               <div>
@@ -203,19 +199,20 @@ export function SettingsPage() {
                 required
                 value={form.nama_web}
                 onChange={(e) => setForm({ ...form, nama_web: e.target.value })}
-                placeholder="Contoh: RuangHub atau HIM Booking"
+                placeholder="Contoh: Booking Room"
                 className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold dark:border-navy-700 dark:bg-navy-950 dark:text-white"
               />
             </div>
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-                Nama Instansi / Gedung *
+                Nama PT / Instansi (Tampil di Bawah Nama Web) *
               </label>
               <input
                 type="text"
                 required
                 value={form.nama_instansi}
                 onChange={(e) => setForm({ ...form, nama_instansi: e.target.value })}
+                placeholder="Contoh: PT. Handal Indonesia Motor"
                 className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm dark:border-navy-700 dark:bg-navy-950 dark:text-white"
               />
             </div>

@@ -72,8 +72,8 @@ export const LAYOUT_TYPES = [
 ];
 
 export const DEFAULT_SETTINGS_FALLBACK = {
-  nama_web: 'RuangHub',
-  nama_instansi: 'RuangHub Space & Convention',
+  nama_web: 'Booking Room',
+  nama_instansi: 'PT. Handal Indonesia Motor',
   jam_buka: '07:00',
   jam_tutup: '21:00',
   max_durasi_jam: 8,

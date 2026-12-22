@@ -12,11 +12,12 @@ export function PublicLayout() {
   const { apiConfigured } = useLiveData();
   const { settings } = usePublicLiveData();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const webName = settings.nama_web || 'RuangHub';
+  const webName = settings.nama_web || 'Booking Room';
+  const companyName = settings.nama_instansi || '';
 
   useEffect(() => {
-    document.title = `${webName} — Booking Ruangan Realtime`;
-  }, [webName]);
+    document.title = companyName ? `${webName} — ${companyName}` : `${webName} — Booking Ruangan Realtime`;
+  }, [webName, companyName]);
 
   const navLinkClass = ({ isActive }) =>
     `inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
@@ -33,7 +34,12 @@ export function PublicLayout() {
         <div className="mx-auto flex h-16 w-full items-center justify-between gap-2 px-3 sm:px-6 lg:px-8 xl:px-10">
           <div className="flex items-center gap-3 md:gap-6">
             <Link to="/" className="shrink-0 focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-xl">
-              <Logo size="sm" customLogoUrl={settings.logo_url} appName={webName} />
+              <Logo
+                size="sm"
+                customLogoUrl={settings.logo_url}
+                appName={webName}
+                companyName={companyName}
+              />
             </Link>
 
             <nav className="hidden md:flex items-center gap-1" aria-label="Navigasi utama">
@@ -134,9 +140,15 @@ export function PublicLayout() {
         <div className="mx-auto w-full px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
           <div className="grid gap-8 md:grid-cols-3">
             <div className="space-y-3">
-              <Logo size="md" showTagline customLogoUrl={settings.logo_url} appName={webName} />
+              <Logo
+                size="md"
+                showTagline
+                customLogoUrl={settings.logo_url}
+                appName={webName}
+                companyName={companyName}
+              />
               <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                {settings.nama_instansi || webName} — Platform pemesanan ruangan modern dengan
+                {companyName || webName} — Platform pemesanan ruangan modern dengan
                 ketersediaan realtime, sistem anti-bentrok otomatis, serta check-in &amp; checkout mandiri.
               </p>
             </div>

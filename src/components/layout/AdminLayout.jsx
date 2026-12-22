@@ -125,7 +125,8 @@ export function AdminLayout() {
   const overdueBookings = dashboardQuery.data?.overdue_bookings || [];
   const nextWarnings = dashboardQuery.data?.next_booking_warnings || [];
   const settings = dashboardQuery.data?.settings || {};
-  const webName = settings.nama_web || 'RuangHub';
+  const webName = settings.nama_web || 'Booking Room';
+  const companyName = settings.nama_instansi || '';
 
   // Perbarui judul tab browser secara realtime jika ada booking pending masuk
   useEffect(() => {
@@ -295,6 +296,7 @@ export function AdminLayout() {
         overdueCount={stats.overdue_rooms || 0}
         logoUrl={settings.logo_url}
         appName={webName}
+        companyName={companyName}
       />
 
       <div className="flex min-w-0 flex-1 flex-col transition-all duration-300">

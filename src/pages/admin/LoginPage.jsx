@@ -14,7 +14,8 @@ export function LoginPage() {
   const { toast } = useToast();
   const { settings } = usePublicLiveData();
   const navigate = useNavigate();
-  const webName = settings.nama_web || 'RuangHub';
+  const webName = settings.nama_web || 'Booking Room';
+  const companyName = settings.nama_instansi || '';
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -51,8 +52,14 @@ export function LoginPage() {
       <header className="sticky top-0 z-30 border-b border-white/10 bg-navy-950/80 backdrop-blur-md">
         <div className="h-1 w-full bg-gradient-to-r from-emerald-400 via-sky-400 to-gold-400" />
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
-          <Link to="/" className="[&_span]:!text-white">
-            <Logo size="sm" customLogoUrl={settings.logo_url} appName={webName} />
+          <Link to="/">
+            <Logo
+              size="sm"
+              customLogoUrl={settings.logo_url}
+              appName={webName}
+              companyName={companyName}
+              inverted
+            />
           </Link>
           <div className="flex items-center gap-2">
             <RealtimeClock />

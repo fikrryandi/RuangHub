@@ -31,7 +31,8 @@ export function Sidebar({
   activeRoomsCount = 0,
   overdueCount = 0,
   logoUrl = '',
-  appName = 'RuangHub',
+  appName = 'Booking Room',
+  companyName = '',
 }) {
   useEffect(() => {
     if (!mobileOpen) return;
@@ -177,23 +178,21 @@ export function Sidebar({
         }`}
       >
         {isCompact ? (
-          logoUrl ? (
+          <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-white p-0.5 ring-1 ring-gold-400/50">
             <img
-              src={logoUrl}
+              src={logoUrl || '/favicon.png'}
               alt={appName}
-              className="h-9 w-9 rounded-xl object-cover ring-1 ring-gold-400/50"
+              className="h-full w-full rounded-lg object-contain"
             />
-          ) : (
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/20 to-gold-500/20 ring-1 ring-gold-400/50">
-              <span className="text-sm font-black text-emerald-300">
-                {String(appName || 'RH').slice(0, 2).toUpperCase()}
-              </span>
-            </div>
-          )
-        ) : (
-          <div className="[&_span]:!text-white">
-            <Logo size="sm" customLogoUrl={logoUrl} appName={appName} />
           </div>
+        ) : (
+          <Logo
+            size="sm"
+            customLogoUrl={logoUrl}
+            appName={appName}
+            companyName={companyName}
+            inverted
+          />
         )}
         {isMobile && (
           <button

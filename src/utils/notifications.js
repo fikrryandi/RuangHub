@@ -30,8 +30,8 @@ export function showBrowserNotification({ title, body, tag = 'ruanghub-booking',
   try {
     const notif = new window.Notification(title, {
       body,
-      icon: '/favicon.svg',
-      badge: '/favicon.svg',
+      icon: '/favicon.png',
+      badge: '/favicon.png',
       tag,
       renotify: true,
     });
