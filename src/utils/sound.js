@@ -259,6 +259,9 @@ export function initAudioAutoUnlock() {
   if (typeof window === 'undefined' || unlockListenersAttached) return;
   unlockListenersAttached = true;
 
+  // Coba unlock langsung tanpa klik (otomatis berhasil di Chrome/Edge desktop yang sudah pernah diizinkan)
+  unlockNotificationAudio().catch(() => {});
+
   const events = ['pointerdown', 'touchstart', 'click', 'keydown'];
   const handleGesture = () => {
     unlockNotificationAudio().then((ok) => {

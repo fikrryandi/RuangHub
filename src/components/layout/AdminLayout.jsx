@@ -29,10 +29,8 @@ import { useLiveData } from '../../hooks/useLiveData';
 import { api } from '../../services/api';
 import {
   initAudioAutoUnlock,
-  isAudioUnlocked,
   isNotificationSoundEnabled,
   isVoiceAnnouncementEnabled,
-  onAudioUnlockChange,
   playNotificationChime,
   setNotificationSoundEnabled,
   setVoiceAnnouncementEnabled,
@@ -48,6 +46,7 @@ import { formatTanggalId } from '../../utils/time';
 
 const SIDEBAR_OPEN_KEY = 'ruanghub_sidebar_desktop_open';
 const SIDEBAR_COMPACT_KEY = 'ruanghub_sidebar_compact';
+const NOTIF_SETUP_DONE_KEY = 'ruanghub_notif_setup_done';
 
 const PAGE_TITLES = {
   '/admin': 'Dashboard',
@@ -101,24 +100,25 @@ export function AdminLayout() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(() => isNotificationSoundEnabled());
   const [voiceEnabled, setVoiceEnabled] = useState(() => isVoiceAnnouncementEnabled());
-  const [audioReady, setAudioReady] = useState(() => isAudioUnlocked());
   const [browserNotifPerm, setBrowserNotifPerm] = useState(() =>
     getBrowserNotificationPermission()
   );
-
-  // Pasang auto-unlock audio pada klik/tap pertama agar suara langsung aktif di PC, Laptop, & HP
-  useEffect(() => {
-    initAudioAutoUnlock();
-    const unsub = onAudioUnlockChange((ready) => setAudioReady(ready));
-    return unsub;
-  }, []);
-  const [dismissNotifBanner, setDismissNotifBanner] = useState(() => {
+  const [notifSetupDone, setNotifSetupDone] = useState(() => {
     try {
-      return sessionStorage.getItem('ruanghub_dismiss_notif_banner') === '1';
+      if (getBrowserNotificationPermission() === 'granted') {
+        localStorage.setItem(NOTIF_SETUP_DONE_KEY, '1');
+        return true;
+      }
+      return localStorage.getItem(NOTIF_SETUP_DONE_KEY) === '1';
     } catch {
       return false;
     }
   });
+
+  // Auto-unlock audio di latar belakang (langsung aktif tanpa banner berulang)
+  useEffect(() => {
+    initAudioAutoUnlock();
+  }, []);
 
   const notifRef = useRef(null);
   const profileRef = useRef(null);
@@ -277,53 +277,53 @@ export function AdminLayout() {
     }
   }, [isOb, dashboardQuery.isSuccess, recentBookings, toast, navigate]);
 
-  const handleEnableBrowserNotif = async () => {
-    await unlockNotificationAudio();
-    setAudioReady(true);
-    const perm = await requestBrowserNotificationPermission();
-    setBrowserNotifPerm(perm);
-    if (perm === 'granted') {
-      playNotificationChime(
-        isOb ? 'ob_task' : 'new_booking',
-        isOb
-          ? 'Notifikasi suara tim TKC sudah aktif.'
-          : 'Notifikasi suara booking ruangan sudah aktif.'
-      );
-      showBrowserNotification({
-        title: `Notifikasi ${webName} Aktif!`,
-        body: isOb
-          ? 'Anda akan langsung mendengar suara notifikasi setiap ada tugas persiapan ruangan baru.'
-          : 'Anda akan langsung mendengar suara notifikasi setiap ada booking ruangan baru masuk.',
-        tag: 'ruanghub-notif-enabled',
-      });
-      toast.success('Notifikasi suara & desktop berhasil diaktifkan!');
-    } else if (perm === 'denied') {
-      playNotificationChime(isOb ? 'ob_task' : 'new_booking');
-      toast.warning(
-        'Notifikasi suara tetap aktif! Untuk popup desktop, izinkan notifikasi lewat ikon gembok di bilah alamat browser.'
-      );
+  const markNotifSetupPermanent = () => {
+    setNotifSetupDone(true);
+    try {
+      localStorage.setItem(NOTIF_SETUP_DONE_KEY, '1');
+    } catch {
+      // Abaikan
     }
   };
 
-  const handleActivateSoundOnly = async () => {
+  const handleEnableBrowserNotif = async () => {
     await unlockNotificationAudio();
-    setAudioReady(true);
     if (!soundEnabled) {
       setSoundEnabled(true);
       setNotificationSoundEnabled(true);
     }
-    playNotificationChime(
-      isOb ? 'ob_task' : 'new_booking',
-      isOb
-        ? 'Suara notifikasi tim TKC aktif. Volume mengikuti volume perangkat Anda.'
-        : 'Suara notifikasi admin aktif. Volume mengikuti volume perangkat Anda.'
-    );
-    toast.success('Suara notifikasi aktif! Volume otomatis mengikuti volume perangkat Anda.');
+    const perm = await requestBrowserNotificationPermission();
+    setBrowserNotifPerm(perm);
+    markNotifSetupPermanent();
+
+    if (perm === 'granted') {
+      playNotificationChime(
+        isOb ? 'ob_task' : 'new_booking',
+        isOb
+          ? 'Notifikasi suara tim TKC sudah aktif permanen.'
+          : 'Notifikasi suara booking ruangan sudah aktif permanen.'
+      );
+      showBrowserNotification({
+        title: `Notifikasi ${webName} Aktif!`,
+        body: isOb
+          ? 'Izin tersimpan. Anda akan langsung mendengar suara notifikasi setiap ada tugas persiapan ruangan baru.'
+          : 'Izin tersimpan. Anda akan langsung mendengar suara notifikasi setiap ada booking ruangan baru masuk.',
+        tag: 'ruanghub-notif-enabled',
+      });
+      toast.success('Izin notifikasi suara & popup tersimpan! Tidak perlu diaktifkan ulang.');
+    } else if (perm === 'denied') {
+      playNotificationChime(isOb ? 'ob_task' : 'new_booking');
+      toast.info(
+        'Notifikasi suara tetap aktif! Untuk popup desktop, Anda bisa mengizinkannya lewat ikon gembok di bilah alamat browser.'
+      );
+    } else {
+      playNotificationChime(isOb ? 'ob_task' : 'new_booking');
+      toast.success('Notifikasi suara aktif! Volume otomatis mengikuti perangkat Anda.');
+    }
   };
 
   const handleTestLocalNotif = async () => {
     await unlockNotificationAudio();
-    setAudioReady(true);
     if (!soundEnabled) {
       setSoundEnabled(true);
       setNotificationSoundEnabled(true);
@@ -411,7 +411,7 @@ export function AdminLayout() {
     setNotificationSoundEnabled(next);
     if (next) {
       await unlockNotificationAudio();
-      setAudioReady(true);
+      markNotifSetupPermanent();
       playNotificationChime(isOb ? 'ob_task' : 'new_booking');
       toast.success('Suara notifikasi diaktifkan (volume mengikuti perangkat Anda).');
     } else {
@@ -826,76 +826,42 @@ export function AdminLayout() {
 
         {/* Konten Utama Halaman Admin */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          {/* Banner 1-klik buka kunci suara jika browser baru dibuka & belum ada interaksi */}
-          {soundEnabled && !audioReady && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/80 bg-gradient-to-r from-amber-50 via-orange-50 to-yellow-50 px-4 py-3 text-xs text-amber-950 shadow-sm dark:border-amber-500/35 dark:from-amber-500/15 dark:via-orange-500/10 dark:to-navy-900 dark:text-amber-100">
+          {/* Izin notifikasi suara & popup CUKUP SEKALI SAJA per perangkat (tersimpan permanen di localStorage) */}
+          {!notifSetupDone && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-teal-50 to-sky-50 px-4 py-3 text-xs text-emerald-950 shadow-sm dark:border-emerald-500/30 dark:from-emerald-500/15 dark:via-teal-500/10 dark:to-navy-900 dark:text-emerald-100">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-sm">
-                  <Volume2 className="h-4 w-4" />
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-sm">
+                  <BellRing className="h-4 w-4" />
                 </span>
                 <div>
                   <p className="font-extrabold">
-                    Aktifkan Suara Notifikasi ({isOb ? 'Tugas TKC' : 'Booking Baru'})
+                    Izinkan Notifikasi Suara &amp; Popup ({isOb ? 'Tugas TKC' : 'Booking Masuk'}) — Cukup Sekali Saja
                   </p>
                   <p className="text-[11px] opacity-85">
-                    Klik tombol di samping agar browser mengizinkan bunyi bel &amp; pengumuman
-                    suara otomatis. Volume mengikuti volume perangkat Anda (Laptop, PC, atau HP).
+                    Klik sekali untuk mengizinkan suara &amp; popup di perangkat ini. Setelah itu
+                    otomatis aktif seterusnya mengikuti volume perangkat (Laptop, PC, atau HP).
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={handleActivateSoundOnly}
-                className="rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-extrabold text-navy-950 shadow-sm transition hover:bg-amber-600"
-              >
-                Aktifkan &amp; Tes Suara
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleEnableBrowserNotif}
+                  className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-emerald-700"
+                >
+                  Izinkan Sekali Saja
+                </button>
+                <button
+                  type="button"
+                  aria-label="Tutup banner izin notifikasi"
+                  onClick={markNotifSetupPermanent}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-white/60 hover:text-slate-700 dark:hover:bg-navy-800"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
           )}
-
-          {/* Ajakan 1-klik aktivasi Notifikasi Desktop/HP jika belum diizinkan */}
-          {isBrowserNotificationSupported() &&
-            browserNotifPerm === 'default' &&
-            !dismissNotifBanner && (
-              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-teal-50 to-sky-50 px-4 py-3 text-xs text-emerald-950 shadow-sm dark:border-emerald-500/30 dark:from-emerald-500/15 dark:via-teal-500/10 dark:to-navy-900 dark:text-emerald-100">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-sm">
-                    <BellRing className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <p className="font-extrabold">Aktifkan Notifikasi Booking Masuk (Desktop &amp; HP)</p>
-                    <p className="text-[11px] opacity-85">
-                      Dapatkan popup pemberitahuan &amp; bunyi seketika saat ada pemesan baru,
-                      meskipun Anda sedang membuka tab atau aplikasi lain.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleEnableBrowserNotif}
-                    className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-emerald-700"
-                  >
-                    Aktifkan Sekarang
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Tutup banner notifikasi"
-                    onClick={() => {
-                      setDismissNotifBanner(true);
-                      try {
-                        sessionStorage.setItem('ruanghub_dismiss_notif_banner', '1');
-                      } catch {
-                        // Abaikan
-                      }
-                    }}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-white/60 hover:text-slate-700 dark:hover:bg-navy-800"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            )}
           <Outlet context={{ dashboardQuery }} />
         </main>
       </div>
