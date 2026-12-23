@@ -48,6 +48,7 @@ export function LiveDataProvider({ children }) {
     queryClient.invalidateQueries({ queryKey: ['check-status'] });
     queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
     queryClient.invalidateQueries({ queryKey: ['admin-bookings'] });
+    queryClient.invalidateQueries({ queryKey: ['ob-tasks'] });
     queryClient.invalidateQueries({ queryKey: ['admin-logs'] });
     queryClient.invalidateQueries({ queryKey: ['admin-reports'] });
     queryClient.invalidateQueries({ queryKey: ['admin-users'] });

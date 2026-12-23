@@ -121,7 +121,7 @@ export function LoginModal({ open, onClose }) {
       setMounted(false);
       setClosing(false);
       onClose?.();
-      navigate('/admin', { replace: true });
+      navigate(user.role === 'ob' ? '/admin/ob' : '/admin', { replace: true });
     } catch (err) {
       setError(err.message || 'Gagal masuk ke panel admin.');
       triggerShake();
@@ -180,7 +180,7 @@ export function LoginModal({ open, onClose }) {
               Portal Admin {webName}
             </h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Masuk dengan akun Admin atau Super Admin untuk mengelola ruangan &amp; jadwal.
+              Masuk dengan akun Super Admin, Admin, atau OB untuk mengelola ruangan &amp; persiapan.
             </p>
           </div>
 
@@ -211,7 +211,7 @@ export function LoginModal({ open, onClose }) {
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="superadmin atau admin"
+                  placeholder="superadmin, admin, atau ob"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
                 />
               </div>

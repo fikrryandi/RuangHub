@@ -28,6 +28,7 @@ import { LogsPage } from './pages/admin/LogsPage';
 import { SettingsPage } from './pages/admin/SettingsPage';
 import { RecurringSchedulesPage } from './pages/admin/RecurringSchedulesPage';
 import { ProfilePage } from './pages/admin/ProfilePage';
+import { ObTasksPage } from './pages/admin/ObTasksPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -38,8 +39,8 @@ const queryClient = new QueryClient({
   },
 });
 
-function ProtectedRoute({ children, requireSuperAdmin = false }) {
-  const { isAuthenticated, isSuperAdmin, loading } = useAuth();
+function ProtectedRoute({ children, requireSuperAdmin = false, requireAdmin = false }) {
+  const { isAuthenticated, isSuperAdmin, isAdmin, isOb, loading } = useAuth();
 
   if (loading) {
     return (
@@ -54,7 +55,11 @@ function ProtectedRoute({ children, requireSuperAdmin = false }) {
   }
 
   if (requireSuperAdmin && !isSuperAdmin) {
-    return <Navigate to="/admin" replace />;
+    return <Navigate to={isOb ? '/admin/ob' : '/admin'} replace />;
+  }
+
+  if (requireAdmin && !isAdmin) {
+    return <Navigate to="/admin/ob" replace />;
   }
 
   return children;
@@ -80,7 +85,7 @@ export default function App() {
                     {/* Login Admin / Super Admin */}
                     <Route path="/admin/login" element={<LoginPage />} />
 
-                    {/* Panel Admin & Super Admin */}
+                    {/* Panel Admin, Super Admin, & OB */}
                     <Route
                       path="/admin"
                       element={
@@ -89,13 +94,56 @@ export default function App() {
                         </ProtectedRoute>
                       }
                     >
-                      <Route index element={<DashboardPage />} />
-                      <Route path="bookings" element={<BookingsPage />} />
-                      <Route path="sedang-dipakai" element={<ActiveRoomsPage />} />
+                      <Route
+                        index
+                        element={
+                          <ProtectedRoute requireAdmin>
+                            <DashboardPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="bookings"
+                        element={
+                          <ProtectedRoute requireAdmin>
+                            <BookingsPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="sedang-dipakai"
+                        element={
+                          <ProtectedRoute requireAdmin>
+                            <ActiveRoomsPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route path="ob" element={<ObTasksPage />} />
                       <Route path="kalender" element={<CalendarPage />} />
-                      <Route path="ruangan" element={<RoomsManagePage />} />
-                      <Route path="buat-booking" element={<ManualBookingPage />} />
-                      <Route path="laporan" element={<ReportsPage />} />
+                      <Route
+                        path="ruangan"
+                        element={
+                          <ProtectedRoute requireAdmin>
+                            <RoomsManagePage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="buat-booking"
+                        element={
+                          <ProtectedRoute requireAdmin>
+                            <ManualBookingPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="laporan"
+                        element={
+                          <ProtectedRoute requireAdmin>
+                            <ReportsPage />
+                          </ProtectedRoute>
+                        }
+                      />
                       <Route path="profil" element={<ProfilePage />} />
 
                       {/* Khusus Super Admin */}

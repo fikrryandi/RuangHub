@@ -86,14 +86,17 @@ function setupRuangHub() {
   if (usersSheet.getLastRow() <= 1) {
     var superHash = hashSecret('RuangHub#2026');
     var adminHash = hashSecret('AdminHub#2026');
+    var obHash = hashSecret('ObHub#2026');
     var initialUsers = [
       ['USR-001', 'Super Administrator', 'superadmin', superHash, 'superadmin', 'aktif', ''],
       ['USR-002', 'Admin Operasional', 'admin', adminHash, 'admin', 'aktif', ''],
+      ['USR-003', 'Petugas OB', 'ob', obHash, 'ob', 'aktif', ''],
     ];
     usersSheet.getRange(2, 1, initialUsers.length, HEADERS.Users.length).setValues(initialUsers);
     Logger.log('Akun awal berhasil dibuat:');
     Logger.log('  Super Admin -> username: superadmin | password: RuangHub#2026');
     Logger.log('  Admin       -> username: admin      | password: AdminHub#2026');
+    Logger.log('  OB          -> username: ob         | password: ObHub#2026');
   }
 
   // 5. Seed 5 ruangan contoh jika sheet Rooms masih kosong
@@ -199,7 +202,7 @@ function applySheetColumnFormats(sheet, sheetName) {
     sheet.getRange(2, 10, maxRows - 1, 1).setDataValidation(roomStatusRule);
   } else if (sheetName === SHEET_NAMES.USERS) {
     var roleRule = SpreadsheetApp.newDataValidation()
-      .requireValueInList(['superadmin', 'admin'], true)
+      .requireValueInList(VALID_ROLES, true)
       .setAllowInvalid(false)
       .build();
     var userStatusRule = SpreadsheetApp.newDataValidation()
@@ -338,6 +341,11 @@ function seedSampleBookings() {
       'admin',
       nowIso,
       nowIso,
+      'Siapkan air mineral 12 botol, kopi & teh, serta nyalakan AC 15 menit sebelum mulai.',
+      'belum',
+      '',
+      '',
+      '',
     ],
     [
       'BK-DEMO002',
@@ -362,6 +370,11 @@ function seedSampleBookings() {
       'public',
       nowIso,
       nowIso,
+      'Siapkan proyektor, flipchart, dan 2 mic wireless.',
+      'belum',
+      '',
+      '',
+      '',
     ],
   ];
 

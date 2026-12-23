@@ -219,12 +219,13 @@ function handleCheckDriveAccess(body) {
 }
 
 function handleUploadRoomImage(body) {
-  var user = requireAuth(body.token, ['admin', 'superadmin']);
+  var category = String(body.category || 'room').toLowerCase(); // room | logo | avatar
+  var allowedRoles = category === 'avatar' ? ['admin', 'superadmin', 'ob'] : ['admin', 'superadmin'];
+  var user = requireAuth(body.token, allowedRoles);
   var base64Data = String(body.base64 || '');
   var mimeType = String(body.mime_type || 'image/jpeg');
   var rawName = sanitizeText(body.file_name || 'dokumentasi.jpg', 100);
   var roomName = sanitizeText(body.room_name || 'Ruangan', 60);
-  var category = String(body.category || 'room').toLowerCase(); // room | logo | avatar
 
   if (!base64Data) {
     return { ok: false, error: 'Data gambar tidak boleh kosong.' };

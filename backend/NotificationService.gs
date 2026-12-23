@@ -98,6 +98,7 @@ function sendBookingEmailHtml(recipients, booking, room, settings) {
         )
       : '') +
     (booking.keterangan ? emailRow('Keterangan', escapeHtmlEmail(booking.keterangan)) : '') +
+    (booking.pesan_ob ? emailRow('Pesan untuk OB', '<strong>' + escapeHtmlEmail(booking.pesan_ob) + '</strong>') : '') +
     '    </table>' +
     '    <div style="margin-top:24px;text-align:center;">' +
     '      <a href="' +

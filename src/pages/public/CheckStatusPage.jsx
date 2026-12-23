@@ -8,6 +8,7 @@ import {
   LogIn,
   LogOut,
   Clock,
+  Coffee,
   Calendar,
   Building2,
   User,
@@ -24,6 +25,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { EmptyState } from '../../components/common/EmptyState';
+import { OB_STATUS } from '../../config/constants';
 import {
   formatElapsedSince,
   formatIsoWib,
@@ -392,6 +394,39 @@ export function CheckStatusPage() {
                         Selesai &amp; checkout pada <strong>{formatIsoWib(b.checkout_at)}</strong>{' '}
                         (oleh: {b.checkout_oleh || 'pemesan'}).
                       </span>
+                    </div>
+                  )}
+
+                  {/* Pesan untuk OB & Status Persiapan OB */}
+                  {(b.pesan_ob || ['approved', 'berlangsung', 'selesai'].includes(b.status)) && (
+                    <div className="mt-4 rounded-2xl border border-amber-200/80 bg-amber-50/60 px-4 py-3 text-xs dark:border-amber-500/30 dark:bg-amber-500/10">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-bold text-amber-900 dark:text-amber-200">
+                          <Coffee className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                          Persiapan Tim OB
+                        </span>
+                        {['approved', 'berlangsung', 'selesai'].includes(b.status) && (() => {
+                          const obCfg = OB_STATUS[b.status_ob] || OB_STATUS.belum;
+                          return (
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${obCfg.badgeClass}`}
+                            >
+                              <span className={`h-1.5 w-1.5 rounded-full ${obCfg.dotClass}`} />
+                              {obCfg.label}
+                            </span>
+                          );
+                        })()}
+                      </div>
+                      {b.pesan_ob && (
+                        <p className="mt-1.5 whitespace-pre-line text-amber-950 dark:text-amber-100">
+                          <strong>Pesan Anda:</strong> {b.pesan_ob}
+                        </p>
+                      )}
+                      {b.catatan_ob && (
+                        <p className="mt-1 text-emerald-800 dark:text-emerald-300">
+                          <strong>Catatan OB:</strong> {b.catatan_ob}
+                        </p>
+                      )}
                     </div>
                   )}
 

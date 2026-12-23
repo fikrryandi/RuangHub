@@ -5,6 +5,7 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  Coffee,
   Info,
   Loader2,
   Send,
@@ -60,6 +61,7 @@ export function BookingFormModal({
     asal_instansi: '',
     keperluan: '',
     keterangan: '',
+    pesan_ob: '',
     tanggal: initialDate || nowParts.dateStr,
     jam_mulai: initialStart || '09:00',
     jam_selesai: initialEnd || '11:00',
@@ -239,6 +241,7 @@ export function BookingFormModal({
         asal_instansi: form.asal_instansi.trim(),
         keperluan: form.keperluan,
         keterangan: form.keterangan.trim(),
+        pesan_ob: form.pesan_ob.trim(),
         no_hp: form.no_hp.trim(),
         tanggal: form.tanggal,
         jam_mulai: form.jam_mulai,
@@ -345,6 +348,17 @@ export function BookingFormModal({
                 <div className="sm:col-span-2">
                   <dt className="text-xs text-slate-500 dark:text-slate-400">Keterangan Singkat</dt>
                   <dd className="font-medium text-slate-700 dark:text-slate-200">{form.keterangan}</dd>
+                </div>
+              )}
+              {form.pesan_ob && (
+                <div className="rounded-xl border border-amber-200/80 bg-amber-50/80 p-3 sm:col-span-2 dark:border-amber-500/30 dark:bg-amber-500/10">
+                  <dt className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
+                    <Coffee className="h-3.5 w-3.5" />
+                    Pesan untuk OB (Persiapan Ruangan)
+                  </dt>
+                  <dd className="mt-1 whitespace-pre-line text-sm font-medium text-amber-950 dark:text-amber-100">
+                    {form.pesan_ob}
+                  </dd>
                 </div>
               )}
             </dl>
@@ -521,6 +535,25 @@ export function BookingFormModal({
               placeholder="Contoh: Rapat evaluasi Q4 bersama tim pemasaran"
               className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
             />
+          </div>
+
+          <div className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-3.5 dark:border-amber-500/25 dark:bg-amber-500/10">
+            <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-200">
+              <Coffee className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              Pesan untuk OB / Kebutuhan Ruangan{' '}
+              <span className="font-normal text-amber-700/80 dark:text-amber-300/75">(opsional)</span>
+            </label>
+            <textarea
+              rows={2}
+              maxLength={500}
+              value={form.pesan_ob}
+              onChange={(e) => updateField('pesan_ob', e.target.value)}
+              placeholder="Contoh: Siapkan 15 air mineral, kopi & teh, 2 mic wireless, tata kursi U-Shape, nyalakan AC 15 mnt sebelum mulai"
+              className="w-full rounded-xl border border-amber-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+            />
+            <p className="mt-1 text-[11px] text-amber-800/85 dark:text-amber-300/80">
+              Setelah booking disetujui (ACC) oleh admin, pesan ini langsung masuk ke tim OB untuk disiapkan.
+            </p>
           </div>
 
           {/* Tanggal & Jam */}

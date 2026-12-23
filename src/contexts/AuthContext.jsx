@@ -98,6 +98,7 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(user && getStoredToken()),
         isSuperAdmin: user?.role === 'superadmin',
         isAdmin: user?.role === 'admin' || user?.role === 'superadmin',
+        isOb: user?.role === 'ob',
         login,
         logout,
         updateUserProfile,

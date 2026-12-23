@@ -10,7 +10,7 @@ import { usePublicLiveData } from '../../hooks/useLiveData';
 import { prefersReducedMotion } from '../../hooks/useScrollReveal';
 
 export function LoginPage() {
-  const { isAuthenticated, login } = useAuth();
+  const { isAuthenticated, isOb, login } = useAuth();
   const { toast } = useToast();
   const { settings } = usePublicLiveData();
   const navigate = useNavigate();
@@ -32,7 +32,7 @@ export function LoginPage() {
   }, []);
 
   if (isAuthenticated) {
-    return <Navigate to="/admin" replace />;
+    return <Navigate to={isOb ? '/admin/ob' : '/admin'} replace />;
   }
 
   const triggerShake = () => {
@@ -57,7 +57,7 @@ export function LoginPage() {
     try {
       const user = await login(username.trim(), password);
       toast.success(`Selamat datang kembali, ${user.nama}!`);
-      navigate('/admin', { replace: true });
+      navigate(user.role === 'ob' ? '/admin/ob' : '/admin', { replace: true });
     } catch (err) {
       setError(err.message || 'Gagal masuk ke panel admin.');
       triggerShake();
@@ -99,7 +99,7 @@ export function LoginPage() {
                 Portal Admin {webName}
               </h1>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Masuk dengan akun Admin atau Super Admin untuk mengelola ruangan &amp; jadwal.
+                Masuk dengan akun Super Admin, Admin, atau OB untuk mengelola ruangan &amp; persiapan.
               </p>
             </div>
 
@@ -122,7 +122,7 @@ export function LoginPage() {
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="superadmin atau admin"
+                    placeholder="superadmin, admin, atau ob"
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
                   />
                 </div>

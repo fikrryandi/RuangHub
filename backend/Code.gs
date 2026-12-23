@@ -91,6 +91,10 @@ function doPost(e) {
         return jsonResponse(handleGetAdminDashboard(body));
       case 'getAdminBookings':
         return jsonResponse(handleGetAdminBookings(body));
+      case 'getObTasks':
+        return jsonResponse(handleGetObTasks(body));
+      case 'updateObStatus':
+        return jsonResponse(handleUpdateObStatus(body));
       case 'updateBookingStatus':
         return jsonResponse(handleUpdateBookingStatus(body));
       case 'adminCheckin':

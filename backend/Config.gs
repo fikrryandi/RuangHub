@@ -60,6 +60,11 @@ var HEADERS = {
     'dibuat_oleh',
     'created_at',
     'updated_at',
+    'pesan_ob',
+    'status_ob',
+    'catatan_ob',
+    'ob_updated_by',
+    'ob_updated_at',
   ],
   Users: ['id', 'nama', 'username', 'password_hash', 'role', 'status', 'avatar_url'],
   Sessions: ['token', 'user_id', 'expired_at'],
@@ -84,6 +89,8 @@ var HEADERS = {
 var DAYS_ID_BACKEND = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
 var BLOCKING_STATUSES = ['pending', 'approved', 'berlangsung'];
+var VALID_ROLES = ['superadmin', 'admin', 'ob'];
+var VALID_OB_STATUSES = ['belum', 'proses', 'siap'];
 
 var VALID_STATUSES = [
   'pending',

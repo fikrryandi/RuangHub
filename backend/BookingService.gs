@@ -6,7 +6,26 @@
  * ============================================================================
  */
 
-var BOOKING_PLAIN_TEXT_COLS = [1, 2, 3, 4, 9, 10, 11, 12, 13, 15, 16, 17, 21, 22];
+var BOOKING_PLAIN_TEXT_COLS = [1, 2, 3, 4, 9, 10, 11, 12, 13, 15, 16, 17, 21, 22, 24, 27];
+
+/**
+ * Memastikan kolom OB (pesan_ob, status_ob, catatan_ob, ob_updated_by, ob_updated_at)
+ * tersedia di baris header sheet Bookings (otomatis ditambahkan bila Spreadsheet lama).
+ */
+function ensureBookingsObColumns(sheet) {
+  var totalCols = HEADERS.Bookings.length;
+  var currentLastCol = sheet.getLastColumn();
+  if (currentLastCol < totalCols) {
+    for (var col = currentLastCol + 1; col <= totalCols; col++) {
+      var cell = sheet.getRange(1, col);
+      cell
+        .setValue(HEADERS.Bookings[col - 1])
+        .setBackground('#0b172a')
+        .setFontColor('#ffffff')
+        .setFontWeight('bold');
+    }
+  }
+}
 
 function handleGetAvailability(params) {
   var roomId = String(params.room_id || '').trim();
@@ -111,6 +130,7 @@ function handleCreateBooking(body, isAdminManual) {
   var asalInstansi = sanitizeText(body.asal_instansi, 150);
   var keperluan = sanitizeText(body.keperluan, 150);
   var keterangan = sanitizeText(body.keterangan || '', 400);
+  var pesanOb = sanitizeText(body.pesan_ob || '', 500);
   var noHp = sanitizePhone(body.no_hp || '');
   var tanggal = String(body.tanggal || '').trim();
   var jamMulai = normalizeTimeStr(body.jam_mulai);
@@ -293,9 +313,15 @@ function handleCreateBooking(body, isAdminManual) {
       isAdminManual ? 'admin' : 'public',
       nowIso,
       nowIso,
+      escapeFormula(pesanOb),
+      'belum',
+      '',
+      '',
+      '',
     ];
 
     var sheet = getSheet(SHEET_NAMES.BOOKINGS);
+    ensureBookingsObColumns(sheet);
     appendSafeRow(sheet, rowData, BOOKING_PLAIN_TEXT_COLS);
 
     if (!isAdminManual) {
@@ -342,6 +368,8 @@ function handleCreateBooking(body, isAdminManual) {
         asal_instansi: asalInstansi,
         keperluan: keperluan,
         keterangan: keterangan,
+        pesan_ob: pesanOb,
+        status_ob: 'belum',
         no_hp: noHp,
         tanggal: tanggal,
         jam_mulai: jamMulai,
@@ -818,7 +846,7 @@ function handleMarkNoShow(body) {
 // ============================================================================
 
 function handleGetAdminBookings(body) {
-  requireAuth(body.token, ['admin', 'superadmin']);
+  var actor = requireAuth(body.token, ['admin', 'superadmin', 'ob']);
   var ver = getDataVersion();
   var now = new Date();
   var rooms = getAllRooms();
@@ -826,7 +854,15 @@ function handleGetAdminBookings(body) {
   var bookings = getAllBookings();
   var settings = getSettingsMap();
 
-  var enriched = bookings.map(function (b) {
+  // Untuk role OB, hanya tampilkan jadwal yang sudah ACC admin (approved, berlangsung, selesai)
+  var sourceList =
+    actor.role === 'ob'
+      ? bookings.filter(function (x) {
+          return ['approved', 'berlangsung', 'selesai'].indexOf(x.status) !== -1;
+        })
+      : bookings;
+
+  var enriched = sourceList.map(function (b) {
     return enrichAdminBooking(b, roomsMap, settings, now, bookings);
   });
 
@@ -844,6 +880,133 @@ function handleGetAdminBookings(body) {
     recurring_schedules: getActiveRecurringSchedules(),
     settings: settings,
   };
+}
+
+/**
+ * Endpoint khusus Panel OB (dapat diakses OB, Admin, & Super Admin):
+ * Mengembalikan seluruh booking yang sudah ACC Admin beserta pesan_ob & status persiapan OB.
+ */
+function handleGetObTasks(body) {
+  requireAuth(body.token, ['ob', 'admin', 'superadmin']);
+  var ver = getDataVersion();
+  var now = new Date();
+  var todayStr = formatWibDate(now);
+  var rooms = getAllRooms();
+  var roomsMap = indexRoomsById(rooms);
+  var allBookings = getAllBookings();
+  var settings = getSettingsMap();
+
+  var accBookings = allBookings
+    .filter(function (b) {
+      return ['approved', 'berlangsung', 'selesai'].indexOf(b.status) !== -1;
+    })
+    .map(function (b) {
+      return enrichAdminBooking(b, roomsMap, settings, now, allBookings);
+    });
+
+  // Urutkan: booking hari ini & mendatang yang belum siap dulu, lalu jam mulai
+  accBookings.sort(function (a, b) {
+    var aDone = a.status === 'selesai' ? 1 : 0;
+    var bDone = b.status === 'selesai' ? 1 : 0;
+    if (aDone !== bDone) return aDone - bDone;
+    if (a.tanggal !== b.tanggal) return String(a.tanggal).localeCompare(String(b.tanggal));
+    return String(a.jam_mulai).localeCompare(String(b.jam_mulai));
+  });
+
+  var belumCount = 0;
+  var prosesCount = 0;
+  var siapCount = 0;
+  var todayCount = 0;
+
+  for (var i = 0; i < accBookings.length; i++) {
+    var item = accBookings[i];
+    if (item.status !== 'selesai') {
+      if (item.status_ob === 'siap') siapCount++;
+      else if (item.status_ob === 'proses') prosesCount++;
+      else belumCount++;
+    }
+    if (item.tanggal === todayStr && item.status !== 'selesai') {
+      todayCount++;
+    }
+  }
+
+  return {
+    ok: true,
+    data_version: ver,
+    server_time: now.toISOString(),
+    server_timestamp_ms: now.getTime(),
+    stats: {
+      belum: belumCount,
+      proses: prosesCount,
+      siap: siapCount,
+      today: todayCount,
+      total_active: belumCount + prosesCount + siapCount,
+    },
+    tasks: accBookings,
+    rooms: rooms,
+    settings: getPublicSettingsMap(),
+  };
+}
+
+/**
+ * Memperbarui status persiapan OB ('belum' | 'proses' | 'siap') & catatan OB.
+ */
+function handleUpdateObStatus(body) {
+  var user = requireAuth(body.token, ['ob', 'admin', 'superadmin']);
+  var bookingId = String(body.booking_id || '').trim();
+  var statusOb = String(body.status_ob || '').trim().toLowerCase();
+  var catatanOb = sanitizeText(body.catatan_ob || '', 300);
+
+  if (!bookingId || VALID_OB_STATUSES.indexOf(statusOb) === -1) {
+    return { ok: false, error: 'Parameter booking_id atau status_ob tidak valid.' };
+  }
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { ok: false, error: 'Server sibuk.' };
+
+  try {
+    var sheet = getSheet(SHEET_NAMES.BOOKINGS);
+    ensureBookingsObColumns(sheet);
+
+    var found = findBookingRowById(bookingId);
+    if (!found) return { ok: false, error: 'Booking tidak ditemukan.' };
+    var b = found.booking;
+
+    if (['approved', 'berlangsung'].indexOf(b.status) === -1) {
+      return {
+        ok: false,
+        error: 'Persiapan OB hanya dapat diperbarui untuk booking yang sudah disetujui atau sedang berlangsung.',
+      };
+    }
+
+    var nowIso = new Date().toISOString();
+    updateBookingFieldsByRow(found.rowIndex, {
+      status_ob: statusOb,
+      catatan_ob: catatanOb ? escapeFormula(catatanOb) : b.catatan_ob || '',
+      ob_updated_by: escapeFormula(user.nama),
+      ob_updated_at: nowIso,
+      updated_at: nowIso,
+    });
+
+    writeLog(
+      user.username,
+      'UPDATE_OB_STATUS_' + statusOb.toUpperCase(),
+      b.kode_booking +
+        ' status OB -> ' +
+        statusOb +
+        (catatanOb ? ' | Catatan OB: ' + catatanOb : '')
+    );
+
+    return {
+      ok: true,
+      data_version: bumpDataVersion(),
+      status_ob: statusOb,
+      ob_updated_by: user.nama,
+      ob_updated_at: nowIso,
+    };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function handleUpdateBookingStatus(body) {
@@ -875,11 +1038,18 @@ function handleUpdateBookingStatus(body) {
     }
 
     var nowIso = new Date().toISOString();
-    updateBookingFieldsByRow(found.rowIndex, {
+    var sheet = getSheet(SHEET_NAMES.BOOKINGS);
+    ensureBookingsObColumns(sheet);
+
+    var patch = {
       status: newStatus,
       catatan_admin: catatan ? escapeFormula(catatan) : b.catatan_admin,
       updated_at: nowIso,
-    });
+    };
+    if (newStatus === 'approved' && !b.status_ob) {
+      patch.status_ob = 'belum';
+    }
+    updateBookingFieldsByRow(found.rowIndex, patch);
 
     writeLog(
       user.username,
@@ -1163,6 +1333,11 @@ function enrichPublicStatusBooking(b, roomsMap, settings, now) {
   var room = roomsMap[b.room_id];
   safe.room_name = room ? room.nama : b.room_id;
   safe.keterangan = b.keterangan;
+  safe.pesan_ob = b.pesan_ob || '';
+  safe.status_ob = b.status_ob || 'belum';
+  safe.catatan_ob = b.catatan_ob || '';
+  safe.ob_updated_by = b.ob_updated_by || '';
+  safe.ob_updated_at = b.ob_updated_at || '';
   safe.catatan_admin = b.catatan_admin;
   safe.checkout_oleh = b.checkout_oleh;
   safe.created_at = b.created_at;
@@ -1211,6 +1386,11 @@ function enrichAdminBooking(b, roomsMap, settings, now, allBookings) {
   var room = roomsMap[b.room_id];
   copy.room_name = room ? room.nama : b.room_id;
   copy.jumlah_orang = Number(b.jumlah_orang);
+  copy.pesan_ob = b.pesan_ob || '';
+  copy.status_ob = b.status_ob || 'belum';
+  copy.catatan_ob = b.catatan_ob || '';
+  copy.ob_updated_by = b.ob_updated_by || '';
+  copy.ob_updated_at = b.ob_updated_at || '';
 
   var todayStr = formatWibDate(now);
   var nowMin = getWibMinutesNow(now);

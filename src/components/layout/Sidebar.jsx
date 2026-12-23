@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   ClipboardList,
   DoorOpen,
+  Coffee,
   CalendarDays,
   Building2,
   CalendarPlus,
@@ -22,6 +23,7 @@ import { Logo } from '../common/Logo';
 
 export function Sidebar({
   isSuperAdmin,
+  userRole = 'admin',
   desktopOpen,
   compactMode,
   onToggleCompact,
@@ -30,6 +32,7 @@ export function Sidebar({
   pendingCount = 0,
   activeRoomsCount = 0,
   overdueCount = 0,
+  obPendingCount = 0,
   logoUrl = '',
   appName = 'Booking Room',
   companyName = '',
@@ -42,6 +45,31 @@ export function Sidebar({
     document.addEventListener('keydown', handleEsc);
     return () => document.removeEventListener('keydown', handleEsc);
   }, [mobileOpen, onCloseMobile]);
+
+  const isOb = userRole === 'ob';
+
+  const obMenu = [
+    {
+      to: '/admin/ob',
+      label: 'Tugas Persiapan OB',
+      icon: Coffee,
+      iconColor: 'text-amber-400',
+      badge: obPendingCount > 0 ? obPendingCount : null,
+      badgeVariant: 'amber',
+    },
+    {
+      to: '/admin/kalender',
+      label: 'Kalender Jadwal',
+      icon: CalendarDays,
+      iconColor: 'text-sky-400',
+    },
+    {
+      to: '/admin/profil',
+      label: 'Pengaturan Akun',
+      icon: UserCog,
+      iconColor: 'text-cyan-300',
+    },
+  ];
 
   const baseMenu = [
     {
@@ -66,6 +94,14 @@ export function Sidebar({
       iconColor: 'text-teal-400',
       badge: activeRoomsCount > 0 ? activeRoomsCount : null,
       badgeVariant: overdueCount > 0 ? 'rose' : 'emerald',
+    },
+    {
+      to: '/admin/ob',
+      label: 'Persiapan OB',
+      icon: Coffee,
+      iconColor: 'text-orange-400',
+      badge: obPendingCount > 0 ? obPendingCount : null,
+      badgeVariant: 'amber',
     },
     {
       to: '/admin/kalender',
@@ -214,13 +250,13 @@ export function Sidebar({
         <div className="space-y-1">
           {!isCompact && (
             <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-emerald-400/80">
-              Operasional
+              {isOb ? 'Tim OB' : 'Operasional'}
             </p>
           )}
-          {baseMenu.map((item) => renderNavItem(item, isCompact, isMobile))}
+          {(isOb ? obMenu : baseMenu).map((item) => renderNavItem(item, isCompact, isMobile))}
         </div>
 
-        {isSuperAdmin && (
+        {isSuperAdmin && !isOb && (
           <div className="space-y-1 border-t border-white/10 pt-4">
             {!isCompact && (
               <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-gold-400">

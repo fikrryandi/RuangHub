@@ -9,6 +9,7 @@ import {
   LogOut,
   UserX,
   Clock,
+  Coffee,
   Trash2,
   Eye,
   Ban,
@@ -22,7 +23,7 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { TableRowSkeleton } from '../../components/common/Skeleton';
-import { BLOCKING_STATUSES, BOOKING_STATUS } from '../../config/constants';
+import { BLOCKING_STATUSES, BOOKING_STATUS, OB_STATUS } from '../../config/constants';
 import {
   formatIsoWib,
   formatTanggalId,
@@ -453,6 +454,17 @@ export function BookingsPage() {
                     <td className="px-4 py-3.5">
                       <div className="flex flex-col items-start gap-1">
                         <StatusBadge status={b.status} isOverdue={b.is_overdue} compact />
+                        {['approved', 'berlangsung'].includes(b.status) && (() => {
+                          const obCfg = OB_STATUS[b.status_ob] || OB_STATUS.belum;
+                          return (
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${obCfg.badgeClass}`}
+                            >
+                              <Coffee className="h-2.5 w-2.5" />
+                              OB: {obCfg.shortLabel}
+                            </span>
+                          );
+                        })()}
                         {b.needs_no_show_action && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-800 dark:bg-orange-500/20 dark:text-orange-300">
                             <AlertTriangle className="h-3 w-3" /> Perlu Tindakan
@@ -641,6 +653,35 @@ export function BookingsPage() {
                   <dd className="font-medium text-slate-700 dark:text-slate-200">
                     {detailBooking.keterangan}
                   </dd>
+                </div>
+              )}
+              {(detailBooking.pesan_ob || ['approved', 'berlangsung', 'selesai'].includes(detailBooking.status)) && (
+                <div className="col-span-2 rounded-xl border border-amber-200/80 bg-amber-50/70 p-3 dark:border-amber-500/30 dark:bg-amber-500/10">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <dt className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300">
+                      <Coffee className="h-3.5 w-3.5" />
+                      Pesan &amp; Persiapan OB
+                    </dt>
+                    {['approved', 'berlangsung', 'selesai'].includes(detailBooking.status) && (() => {
+                      const obCfg = OB_STATUS[detailBooking.status_ob] || OB_STATUS.belum;
+                      return (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${obCfg.badgeClass}`}
+                        >
+                          {obCfg.shortLabel}
+                        </span>
+                      );
+                    })()}
+                  </div>
+                  <dd className="mt-1 whitespace-pre-line font-medium text-amber-950 dark:text-amber-100">
+                    {detailBooking.pesan_ob || 'Tidak ada pesan khusus untuk OB.'}
+                  </dd>
+                  {detailBooking.catatan_ob && (
+                    <p className="mt-1 text-emerald-800 dark:text-emerald-300">
+                      <strong>Catatan OB:</strong> {detailBooking.catatan_ob}
+                      {detailBooking.ob_updated_by ? ` (${detailBooking.ob_updated_by})` : ''}
+                    </p>
+                  )}
                 </div>
               )}
               {detailBooking.catatan_admin && (

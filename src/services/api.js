@@ -254,6 +254,11 @@ export const api = {
   me: () => requestPost('me', {}, true),
   updateOwnProfile: (payload) => requestPost('updateOwnProfile', payload, true),
 
+  // --- OB (Tim Persiapan Ruangan) ---
+  getObTasks: () => requestPost('getObTasks', {}, true),
+  updateObStatus: (booking_id, status_ob, catatan_ob = '') =>
+    requestPost('updateObStatus', { booking_id, status_ob, catatan_ob }, true),
+
   // --- Admin & Superadmin ---
   getAdminDashboard: () => requestPost('getAdminDashboard', {}, true),
   getAdminBookings: () => requestPost('getAdminBookings', {}, true),

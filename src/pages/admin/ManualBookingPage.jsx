@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarPlus, AlertTriangle, Loader2, ShieldAlert } from 'lucide-react';
+import { CalendarPlus, AlertTriangle, Coffee, Loader2, ShieldAlert } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLiveData } from '../../hooks/useLiveData';
@@ -43,6 +43,7 @@ export function ManualBookingPage() {
     asal_instansi: '',
     keperluan: '',
     keterangan: '',
+    pesan_ob: '',
     no_hp: '',
     tanggal: todayStr,
     jam_mulai: '09:00',
@@ -119,7 +120,7 @@ export function ManualBookingPage() {
           result={result}
           onClose={() => {
             setResult(null);
-            setForm((p) => ({ ...p, nama_pemesan: '', asal_instansi: '', keterangan: '', no_hp: '', catatan_admin: '', override: false }));
+            setForm((p) => ({ ...p, nama_pemesan: '', asal_instansi: '', keterangan: '', pesan_ob: '', no_hp: '', catatan_admin: '', override: false }));
           }}
         />
       </div>
@@ -315,6 +316,21 @@ export function ManualBookingPage() {
             value={form.keterangan}
             onChange={(e) => setForm({ ...form, keterangan: e.target.value })}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+          />
+        </div>
+
+        <div className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-3.5 dark:border-amber-500/25 dark:bg-amber-500/10">
+          <label className="mb-1 flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-200">
+            <Coffee className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+            Pesan untuk OB / Kebutuhan Ruangan (opsional)
+          </label>
+          <textarea
+            rows={2}
+            maxLength={500}
+            value={form.pesan_ob}
+            onChange={(e) => setForm({ ...form, pesan_ob: e.target.value })}
+            placeholder="Contoh: Siapkan air mineral, kopi/teh, proyektor, 2 mic wireless, tata kursi kelas..."
+            className="w-full rounded-xl border border-amber-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none dark:border-navy-700 dark:bg-navy-950 dark:text-white"
           />
         </div>
 

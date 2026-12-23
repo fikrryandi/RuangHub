@@ -110,10 +110,11 @@ export function AdminsManagePage() {
               Manajemen Akses Super Admin
             </span>
             <h2 className="mt-1.5 text-xl font-extrabold text-white sm:text-2xl">
-              Kelola Akun Admin &amp; Super Admin
+              Kelola Akun Admin, Super Admin, &amp; OB
             </h2>
             <p className="mt-0.5 text-xs text-slate-200/85">
-              Seluruh password dienkripsi dengan hash SHA-256 + salt acak.
+              Buat akun Super Admin, Admin Operasional, maupun OB (Tim Persiapan Ruangan). Password
+              dienkripsi SHA-256 + salt.
             </p>
           </div>
           <button
@@ -166,11 +167,13 @@ export function AdminsManagePage() {
                           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
                             u.role === 'superadmin'
                               ? 'bg-gold-100 text-amber-900 dark:bg-gold-500/20 dark:text-gold-300'
+                              : u.role === 'ob'
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
                               : 'bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300'
                           }`}
                         >
                           <Shield className="h-3 w-3" />
-                          {u.role}
+                          {u.role === 'ob' ? 'OB (Persiapan)' : u.role}
                         </span>
                       </td>
                       <td className="px-4 py-3.5">
@@ -294,6 +297,7 @@ export function AdminsManagePage() {
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm dark:border-navy-700 dark:bg-navy-950 dark:text-white"
             >
               <option value="admin">Admin</option>
+              <option value="ob">OB (Tim Persiapan Ruangan)</option>
               <option value="superadmin">Super Admin</option>
             </select>
           </div>

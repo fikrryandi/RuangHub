@@ -13,6 +13,7 @@ import {
   VolumeX,
   AlertTriangle,
   Clock,
+  Coffee,
   ExternalLink,
   CheckCircle2,
   UserCog,
@@ -46,6 +47,7 @@ const PAGE_TITLES = {
   '/admin': 'Dashboard',
   '/admin/bookings': 'Manajemen Booking',
   '/admin/sedang-dipakai': 'Ruangan Sedang Dipakai',
+  '/admin/ob': 'Tugas Persiapan OB',
   '/admin/kalender': 'Kalender Jadwal',
   '/admin/ruangan': 'Kelola Ruangan',
   '/admin/buat-booking': 'Buat Booking Manual',
@@ -58,12 +60,19 @@ const PAGE_TITLES = {
 };
 
 export function AdminLayout() {
-  const { user, isSuperAdmin, logout } = useAuth();
+  const { user, isSuperAdmin, isOb, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const { toast } = useToast();
   const { apiConfigured, syncServerTime } = useLiveData();
   const location = useLocation();
   const navigate = useNavigate();
+
+  const roleLabel =
+    user?.role === 'superadmin'
+      ? 'Super Admin'
+      : user?.role === 'ob'
+      ? 'Tim OB'
+      : 'Admin';
 
   const [desktopOpen, setDesktopOpen] = useState(() => {
     try {
@@ -98,14 +107,31 @@ export function AdminLayout() {
   const notifRef = useRef(null);
   const profileRef = useRef(null);
   const knownBookingIdsRef = useRef(null);
+  const knownObTaskIdsRef = useRef(null);
   const alertedWarningsRef = useRef(new Set());
 
-  // Query ringkasan dashboard live untuk badge header, sidebar, & toast booking baru
+  // Query ringkasan dashboard live (khusus Admin & Super Admin)
   const dashboardQuery = useQuery({
     queryKey: ['admin-dashboard'],
     queryFn: async () => {
       const start = Date.now();
       const data = await api.getAdminDashboard();
+      if (data.server_timestamp_ms) {
+        syncServerTime(data.server_timestamp_ms, Date.now() - start);
+      }
+      return data;
+    },
+    enabled: apiConfigured && !isOb,
+    staleTime: 1000 * 60 * 5,
+    placeholderData: (prev) => prev,
+  });
+
+  // Query tugas persiapan OB (live untuk OB, Admin, & Super Admin)
+  const obQuery = useQuery({
+    queryKey: ['ob-tasks'],
+    queryFn: async () => {
+      const start = Date.now();
+      const data = await api.getObTasks();
       if (data.server_timestamp_ms) {
         syncServerTime(data.server_timestamp_ms, Date.now() - start);
       }
@@ -124,22 +150,71 @@ export function AdminLayout() {
   );
   const overdueBookings = dashboardQuery.data?.overdue_bookings || [];
   const nextWarnings = dashboardQuery.data?.next_booking_warnings || [];
-  const settings = dashboardQuery.data?.settings || {};
+
+  const obTasks = obQuery.data?.tasks || [];
+  const obPendingTasks = useMemo(
+    () => obTasks.filter((t) => t.status !== 'selesai' && t.status_ob === 'belum'),
+    [obTasks]
+  );
+  const obPendingCount = Number(obQuery.data?.stats?.belum || 0);
+
+  const settings = isOb
+    ? obQuery.data?.settings || {}
+    : dashboardQuery.data?.settings || obQuery.data?.settings || {};
   const webName = settings.nama_web || 'Booking Room';
   const companyName = settings.nama_instansi || '';
 
-  // Perbarui judul tab browser secara realtime jika ada booking pending masuk
+  // Perbarui judul tab browser secara realtime jika ada booking pending / tugas OB baru
   useEffect(() => {
-    const pendingCount = Number(stats.pending || 0);
-    if (pendingCount > 0) {
-      document.title = `(${pendingCount}) Booking Baru — ${webName} Admin`;
+    if (isOb) {
+      if (obPendingCount > 0) {
+        document.title = `(${obPendingCount}) Tugas OB Baru — ${webName}`;
+      } else {
+        document.title = `${webName} — Panel Tim OB Realtime`;
+      }
     } else {
-      document.title = `${webName} — Panel Admin Realtime`;
+      const pendingCount = Number(stats.pending || 0);
+      if (pendingCount > 0) {
+        document.title = `(${pendingCount}) Booking Baru — ${webName} Admin`;
+      } else {
+        document.title = `${webName} — Panel Admin Realtime`;
+      }
     }
     return () => {
       document.title = `${webName} — Booking Ruangan Realtime`;
     };
-  }, [stats.pending, webName]);
+  }, [isOb, obPendingCount, stats.pending, webName]);
+
+  // Khusus Role OB: Deteksi booking baru di-ACC admin -> Toast + Bunyi + Notifikasi Desktop!
+  useEffect(() => {
+    if (!isOb || !obTasks.length) return;
+    if (knownObTaskIdsRef.current === null) {
+      knownObTaskIdsRef.current = new Set(obTasks.map((t) => t.id));
+      return;
+    }
+    const newlyApproved = obTasks.filter(
+      (t) => !knownObTaskIdsRef.current.has(t.id) && t.status !== 'selesai' && t.status_ob === 'belum'
+    );
+    if (newlyApproved.length > 0) {
+      newlyApproved.forEach((t) => {
+        knownObTaskIdsRef.current.add(t.id);
+        const pesanInfo = t.pesan_ob ? ` • Pesan: ${t.pesan_ob}` : '';
+        toast.info(
+          `${t.room_name} (${t.jam_mulai}–${t.jam_selesai} WIB) — ${t.nama_pemesan}${pesanInfo}`,
+          'Tugas Persiapan OB Baru!'
+        );
+        showBrowserNotification({
+          title: `Siapkan Ruangan: ${t.room_name}`,
+          body: `${t.nama_pemesan} (${t.asal_instansi}) | ${formatTanggalId(t.tanggal, true)} ${t.jam_mulai}–${t.jam_selesai} WIB${pesanInfo}`,
+          tag: `ob-task-${t.id}`,
+          onClick: () => navigate('/admin/ob'),
+        });
+      });
+      playNotificationChime('new_booking');
+    } else {
+      obTasks.forEach((t) => knownObTaskIdsRef.current.add(t.id));
+    }
+  }, [isOb, obTasks, toast, navigate]);
 
   // Deteksi booking baru masuk -> Toast + Bunyi Chime + Notifikasi Desktop/OS!
   useEffect(() => {
@@ -280,12 +355,15 @@ export function AdminLayout() {
     return PAGE_TITLES[location.pathname] || 'Panel Admin RuangHub';
   }, [location.pathname]);
 
-  const totalNotifCount = (stats.pending || 0) + (stats.overdue_rooms || 0) + (stats.no_show_action || 0);
+  const totalNotifCount = isOb
+    ? obPendingCount
+    : (stats.pending || 0) + (stats.overdue_rooms || 0) + (stats.no_show_action || 0);
 
   return (
     <div className="flex min-h-screen items-stretch bg-gradient-to-br from-slate-50 via-sky-50/40 to-emerald-50/40 dark:from-navy-950 dark:via-[#0d1d35] dark:to-navy-950">
       <Sidebar
         isSuperAdmin={isSuperAdmin}
+        userRole={user?.role || 'admin'}
         desktopOpen={desktopOpen}
         compactMode={compactMode}
         onToggleCompact={handleToggleCompact}
@@ -294,6 +372,7 @@ export function AdminLayout() {
         pendingCount={stats.pending || 0}
         activeRoomsCount={stats.active_rooms || 0}
         overdueCount={stats.overdue_rooms || 0}
+        obPendingCount={obPendingCount}
         logoUrl={settings.logo_url}
         appName={webName}
         companyName={companyName}
@@ -321,7 +400,7 @@ export function AdminLayout() {
                   {pageTitle}
                 </h1>
                 <p className="hidden truncate text-[11px] text-slate-500 dark:text-slate-400 xl:block">
-                  {webName} • Panel {isSuperAdmin ? 'Super Admin' : 'Admin'}
+                  {webName} • Panel {roleLabel}
                 </p>
               </div>
             </div>
@@ -360,7 +439,7 @@ export function AdminLayout() {
                   <div className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[92vw] rounded-2xl border border-slate-200 bg-white p-4 shadow-elevated dark:border-navy-700 dark:bg-navy-900 sm:w-96">
                     <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5 dark:border-navy-800">
                       <span className="text-sm font-extrabold text-slate-900 dark:text-white">
-                        Notifikasi Live Admin
+                        {isOb ? 'Notifikasi Tugas OB' : 'Notifikasi Live Admin'}
                       </span>
                       <div className="flex items-center gap-1">
                         <button
@@ -416,7 +495,45 @@ export function AdminLayout() {
                     )}
 
                     <div className="mt-3 max-h-80 space-y-2 overflow-y-auto">
-                      {pendingRecentBookings.length > 0 && (
+                      {isOb && obPendingTasks.length > 0 && (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                            <span>Perlu Disiapkan ({obPendingCount})</span>
+                            <Link
+                              to="/admin/ob"
+                              onClick={() => setNotifOpen(false)}
+                              className="hover:underline"
+                            >
+                              Buka Daftar →
+                            </Link>
+                          </div>
+                          {obPendingTasks.slice(0, 6).map((t) => (
+                            <Link
+                              key={t.id}
+                              to="/admin/ob"
+                              onClick={() => setNotifOpen(false)}
+                              className="flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/80 p-2.5 text-xs text-amber-950 transition hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100"
+                            >
+                              <Coffee className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate font-extrabold">
+                                  {t.room_name} ({t.jam_mulai}–{t.jam_selesai} WIB)
+                                </p>
+                                <p className="truncate text-[11px] font-semibold opacity-90">
+                                  {t.nama_pemesan} • {t.asal_instansi}
+                                </p>
+                                {t.pesan_ob && (
+                                  <p className="mt-0.5 line-clamp-2 text-[10px] opacity-85">
+                                    Pesan: {t.pesan_ob}
+                                  </p>
+                                )}
+                              </div>
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+
+                      {!isOb && pendingRecentBookings.length > 0 && (
                         <div className="space-y-1.5">
                           <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
                             <span>Booking Menunggu ({stats.pending})</span>
@@ -529,7 +646,7 @@ export function AdminLayout() {
                       {user?.nama || 'Admin'}
                     </p>
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
-                      {user?.role === 'superadmin' ? 'Super Admin' : 'Admin'}
+                      {roleLabel}
                     </p>
                   </div>
                   <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
@@ -580,7 +697,7 @@ export function AdminLayout() {
           <div className="flex items-center justify-between border-t border-slate-100 px-3 py-1.5 dark:border-navy-800 sm:hidden">
             <RealtimeClock className="border-none bg-transparent px-0 py-0 text-[11px]" />
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              {user?.role === 'superadmin' ? 'Super Admin' : 'Admin'}
+              {roleLabel}
             </span>
           </div>
         </header>
