@@ -37,6 +37,15 @@ function handleSaveRoom(body) {
   var aturan = sanitizeText(body.aturan || '', 1200);
   var harga = sanitizeText(body.harga || '', 120);
   var status = String(body.status || 'aktif').toLowerCase() === 'nonaktif' ? 'nonaktif' : 'aktif';
+  var rawAkses = String(body.akses_booking || '').trim().toLowerCase();
+  var aksesBooking =
+    rawAkses === 'admin_only'
+      ? 'admin_only'
+      : rawAkses === 'publik'
+      ? 'publik'
+      : /\bbali\b/i.test(nama)
+      ? 'admin_only'
+      : 'publik';
 
   if (!nama || kapasitas < 1) {
     return { ok: false, error: 'Nama ruangan dan kapasitas (minimal 1) wajib diisi.' };
@@ -47,6 +56,9 @@ function handleSaveRoom(body) {
 
   try {
     var sheet = getSheet(SHEET_NAMES.ROOMS);
+    if (sheet.getLastColumn() < HEADERS.Rooms.length) {
+      sheet.getRange(1, 1, 1, HEADERS.Rooms.length).setValues([HEADERS.Rooms]);
+    }
     var data = sheet.getDataRange().getValues();
 
     if (roomId) {
@@ -64,9 +76,10 @@ function handleSaveRoom(body) {
               escapeFormula(aturan),
               escapeFormula(harga),
               status,
+              aksesBooking,
             ],
           ]);
-          writeLog(user.username, 'UPDATE_ROOM', roomId + ' - ' + nama);
+          writeLog(user.username, 'UPDATE_ROOM', roomId + ' - ' + nama + ' (' + aksesBooking + ')');
           return { ok: true, data_version: bumpDataVersion(), id: roomId };
         }
       }
@@ -85,8 +98,9 @@ function handleSaveRoom(body) {
       escapeFormula(aturan),
       escapeFormula(harga),
       status,
+      aksesBooking,
     ]);
-    writeLog(user.username, 'CREATE_ROOM', newId + ' - ' + nama);
+    writeLog(user.username, 'CREATE_ROOM', newId + ' - ' + nama + ' (' + aksesBooking + ')');
     return { ok: true, data_version: bumpDataVersion(), id: newId };
   } finally {
     lock.releaseLock();

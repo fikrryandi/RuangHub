@@ -17,6 +17,7 @@ import { BookingSuccessCard } from './BookingSuccessCard';
 import { api } from '../../services/api';
 import { useLiveData } from '../../hooks/useLiveData';
 import { useToast } from '../../contexts/ToastContext';
+import { isAdminOnlyRoom } from '../../utils/roomAccess';
 import {
   computeBlockUntil,
   evaluateRoomConflict,
@@ -175,6 +176,9 @@ export function BookingFormModal({
   };
 
   const validateBeforeSummary = () => {
+    if (isAdminOnlyRoom(room)) {
+      return `${room.nama} merupakan ruangan khusus internal dan hanya dapat dipesan melalui Admin GA atau Super Admin.`;
+    }
     if (!form.nama_pemesan.trim()) return 'Nama lengkap wajib diisi.';
     if (!form.asal_instansi.trim()) return 'Asal / instansi wajib diisi.';
     if (!form.keperluan.trim()) return 'Keperluan / kepentingan wajib diisi.';

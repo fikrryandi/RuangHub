@@ -247,6 +247,7 @@ function seedSampleRooms() {
       'Wajib menjaga kebersihan aula; Dilarang membawa makanan berkuah ke area panggung; Wajib melakukan checkout di sistem RuangHub segera setelah acara selesai; Penggunaan sound system maksimal 85 dB.',
       'Gratis (Internal) / Hubungi Admin',
       'aktif',
+      'publik',
     ],
     [
       'RM-002',
@@ -259,6 +260,7 @@ function seedSampleRooms() {
       'Harap rapikan kursi dan matikan perangkat Smart TV setelah selesai; Dilarang merokok atau vape di dalam ruangan; Wajib checkout tepat waktu agar jadwal berikutnya tidak terganggu.',
       'Gratis',
       'aktif',
+      'publik',
     ],
     [
       'RM-003',
@@ -271,6 +273,7 @@ function seedSampleRooms() {
       'Kembalikan tata letak meja sesuai kondisi awal bila diubah; Hapus papan tulis setelah pelatihan; Pastikan seluruh peserta meninggalkan ruangan sebelum melakukan checkout.',
       'Gratis',
       'aktif',
+      'publik',
     ],
     [
       'RM-004',
@@ -283,6 +286,7 @@ function seedSampleRooms() {
       'Dilarang menempelkan selotip kuat pada dinding cat (gunakan papan modular yang tersedia); Buang sampah pada tempat yang disediakan; Lakukan checkout setelah selesai.',
       'Gratis',
       'aktif',
+      'publik',
     ],
     [
       'RM-005',
@@ -295,6 +299,7 @@ function seedSampleRooms() {
       'Jaga ketenangan area koridor sekitar ruangan; Dilarang membawa makanan beraroma menyengat; Wajib tekan tombol Checkout pada halaman Cek Status saat selesai.',
       'Gratis',
       'aktif',
+      'publik',
     ],
   ];
 

@@ -156,6 +156,14 @@ function clearAllRuangHubCache() {
 // DATA REPOSITORY HELPERS (ROOMS, BOOKINGS, USERS, SETTINGS, LOGS)
 // ============================================================================
 
+function isRoomAdminOnly(room) {
+  if (!room) return false;
+  var akses = String(room.akses_booking || '').trim().toLowerCase();
+  if (akses === 'admin_only') return true;
+  if (akses === 'publik') return false;
+  return /\bbali\b/i.test(String(room.nama || ''));
+}
+
 function getAllRooms() {
   var ver = getDataVersion();
   var key = 'rooms_all_v_' + ver;
@@ -164,6 +172,7 @@ function getAllRooms() {
 
   var rows = readSheetObjects(getSheet(SHEET_NAMES.ROOMS), HEADERS.Rooms).map(function (r) {
     r.kapasitas = Number(r.kapasitas || 0);
+    r.akses_booking = isRoomAdminOnly(r) ? 'admin_only' : 'publik';
     r.fasilitas_list = r.fasilitas
       ? r.fasilitas
           .split(',')

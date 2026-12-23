@@ -36,6 +36,7 @@ var HEADERS = {
     'aturan',
     'harga',
     'status',
+    'akses_booking',
   ],
   Bookings: [
     'id',

@@ -6,6 +6,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useLiveData } from '../../hooks/useLiveData';
 import { useToast } from '../../contexts/ToastContext';
 import { BookingSuccessCard } from '../../components/booking/BookingSuccessCard';
+import { isAdminOnlyRoom } from '../../utils/roomAccess';
 import {
   computeBlockUntil,
   evaluateRoomConflict,
@@ -172,7 +173,7 @@ export function ManualBookingPage() {
             >
               {rooms.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.nama} (Maks. {r.kapasitas} org)
+                  {r.nama} (Maks. {r.kapasitas} org){isAdminOnlyRoom(r) ? ' — Khusus Admin GA' : ''}
                 </option>
               ))}
             </select>

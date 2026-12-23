@@ -194,6 +194,14 @@ function handleCreateBooking(body, isAdminManual) {
     if (String(room.status).toLowerCase() !== 'aktif') {
       return { ok: false, error: 'Ruangan sedang nonaktif dan tidak dapat dibooking.' };
     }
+    if (!isAdminManual && isRoomAdminOnly(room)) {
+      return {
+        ok: false,
+        error:
+          room.nama +
+          ' merupakan ruangan khusus internal dan hanya dapat dipesan melalui Admin GA atau Super Admin.',
+      };
+    }
     if (isNaN(jumlahOrang) || jumlahOrang < 1) {
       return { ok: false, error: 'Jumlah orang minimal 1 orang.' };
     }

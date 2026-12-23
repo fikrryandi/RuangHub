@@ -21,6 +21,7 @@ import { EmptyState } from '../../components/common/EmptyState';
 import { ScrollReveal } from '../../components/common/ScrollReveal';
 import { prefersReducedMotion, useScrollReveal } from '../../hooks/useScrollReveal';
 import { LAYOUT_TYPES } from '../../config/constants';
+import { isAdminOnlyRoom } from '../../utils/roomAccess';
 import {
   getRoomLiveStatus,
   getWibParts,
@@ -488,7 +489,10 @@ export function HomePage() {
           <AnimatedRoomGrid
             enrichedRooms={enrichedRooms}
             filterParams={{ tanggal, jamMulai, jamSelesai }}
-            onQuickBook={(selectedRoom) => setBookingRoom(selectedRoom)}
+            onQuickBook={(selectedRoom) => {
+              if (isAdminOnlyRoom(selectedRoom)) return;
+              setBookingRoom(selectedRoom);
+            }}
           />
         )}
       </section>

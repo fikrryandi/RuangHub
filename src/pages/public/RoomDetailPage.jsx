@@ -9,8 +9,10 @@ import {
   Sparkles,
   LayoutGrid,
   Clock,
+  Lock,
 } from 'lucide-react';
 import { useLiveData, usePublicLiveData } from '../../hooks/useLiveData';
+import { isAdminOnlyRoom } from '../../utils/roomAccess';
 import { ImageGallery } from '../../components/booking/ImageGallery';
 import { AvailabilityTimeline } from '../../components/booking/AvailabilityTimeline';
 import { BookingFormModal } from '../../components/booking/BookingFormModal';
@@ -38,6 +40,7 @@ export function RoomDetailPage() {
   const [preselectedEnd, setPreselectedEnd] = useState('');
 
   const room = useMemo(() => rooms.find((r) => r.id === id), [rooms, id]);
+  const adminOnly = useMemo(() => isAdminOnlyRoom(room), [room]);
 
   const liveStatus = useMemo(() => {
     if (!room) return null;
@@ -65,6 +68,7 @@ export function RoomDetailPage() {
   }, [room]);
 
   const handleSelectAvailableSlot = (startStr) => {
+    if (adminOnly) return;
     const closeMin = timeToMinutes(settings.jam_tutup || '21:00');
     const endStr = minutesToTime(Math.min(closeMin, timeToMinutes(startStr) + 60));
     setPreselectedStart(startStr);
@@ -142,25 +146,51 @@ export function RoomDetailPage() {
           <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-soft dark:border-navy-800 dark:bg-navy-900">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h1 className="text-2xl font-extrabold text-navy-950 dark:text-white sm:text-3xl">
-                  {room.nama}
-                </h1>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-2xl font-extrabold text-navy-950 dark:text-white sm:text-3xl">
+                    {room.nama}
+                  </h1>
+                  {adminOnly && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-900 dark:bg-amber-500/20 dark:text-amber-300">
+                      <Lock className="h-3.5 w-3.5" />
+                      Khusus Internal (Admin GA)
+                    </span>
+                  )}
+                </div>
                 <p className="mt-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
                   {room.harga || 'Gratis'} • Kapasitas hingga {room.kapasitas} orang
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setPreselectedStart('');
-                  setPreselectedEnd('');
-                  setModalOpen(true);
-                }}
-                className="rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
-              >
-                Pesan Ruangan Ini
-              </button>
+              {adminOnly ? (
+                <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-extrabold text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200">
+                  <Lock className="h-4 w-4 shrink-0" />
+                  Pemesanan Khusus Admin GA
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreselectedStart('');
+                    setPreselectedEnd('');
+                    setModalOpen(true);
+                  }}
+                  className="rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
+                >
+                  Pesan Ruangan Ini
+                </button>
+              )}
             </div>
+
+            {adminOnly && (
+              <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <p className="leading-relaxed">
+                  <strong>Ruangan Khusus Internal:</strong> Ruangan ini tidak tersedia untuk pemesanan
+                  eksternal/publik. Jadwal ketersediaan tetap dapat dipantau secara live, namun pemesanan
+                  hanya dapat dilakukan oleh <strong>Admin GA</strong> atau <strong>Super Admin</strong>.
+                </p>
+              </div>
+            )}
 
             <p className="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               {room.deskripsi}
@@ -241,7 +271,9 @@ export function RoomDetailPage() {
                   Ketersediaan Jadwal Live
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Klik slot hijau untuk langsung memilih jam booking.
+                  {adminOnly
+                    ? 'Pantau ketersediaan secara live. Pemesanan hanya oleh Admin GA / Super Admin.'
+                    : 'Klik slot hijau untuk langsung memilih jam booking.'}
                 </p>
               </div>
             </div>
@@ -274,20 +306,33 @@ export function RoomDetailPage() {
               recurringSchedules={recurringSchedules}
               settings={settings}
               syncedNow={syncedNow}
-              onSelectSlot={handleSelectAvailableSlot}
+              onSelectSlot={adminOnly ? undefined : handleSelectAvailableSlot}
             />
 
-            <button
-              type="button"
-              onClick={() => {
-                setPreselectedStart('');
-                setPreselectedEnd('');
-                setModalOpen(true);
-              }}
-              className="w-full rounded-2xl bg-emerald-600 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-emerald-700"
-            >
-              Buat Permintaan Booking Sekarang
-            </button>
+            {adminOnly ? (
+              <div className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-100">
+                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <div>
+                  <p className="font-extrabold">Pemesanan Khusus Internal (Admin GA)</p>
+                  <p className="mt-0.5 leading-relaxed opacity-90">
+                    Untuk menggunakan {room.nama}, silakan hubungi <strong>Admin GA</strong> agar
+                    dijadwalkan melalui panel internal.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setPreselectedStart('');
+                  setPreselectedEnd('');
+                  setModalOpen(true);
+                }}
+                className="w-full rounded-2xl bg-emerald-600 py-3.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-emerald-700"
+              >
+                Buat Permintaan Booking Sekarang
+              </button>
+            )}
           </div>
         </div>
       </div>

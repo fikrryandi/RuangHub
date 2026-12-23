@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   X,
+  Lock,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -21,6 +22,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { Skeleton } from '../../components/common/Skeleton';
+import { getRoomAccessMode, isAdminOnlyRoom } from '../../utils/roomAccess';
 
 const EMPTY_FORM = {
   id: '',
@@ -33,6 +35,7 @@ const EMPTY_FORM = {
   aturan: 'Wajib menjaga kebersihan ruangan; Wajib melakukan checkout setelah selesai.',
   harga: 'Gratis',
   status: 'aktif',
+  akses_booking: 'publik',
 };
 
 export function RoomsManagePage() {
@@ -87,6 +90,7 @@ export function RoomsManagePage() {
       aturan: room.aturan || '',
       harga: room.harga || '',
       status: room.status || 'aktif',
+      akses_booking: getRoomAccessMode(room),
     });
     setModalOpen(true);
   };
@@ -305,6 +309,12 @@ export function RoomsManagePage() {
                 >
                   {room.status}
                 </span>
+                {isAdminOnlyRoom(room) && (
+                  <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-amber-500/95 px-2.5 py-1 text-[11px] font-extrabold text-navy-950 shadow-sm">
+                    <Lock className="h-3 w-3" />
+                    Khusus Admin GA
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-1 flex-col p-4">
@@ -508,6 +518,22 @@ export function RoomsManagePage() {
                 atas.
               </p>
             )}
+          </div>
+
+          <div>
+            <label className="mb-1 block font-bold text-slate-700 dark:text-slate-200">
+              Akses Pemesanan Ruangan
+            </label>
+            <select
+              value={form.akses_booking || 'publik'}
+              onChange={(e) => setForm({ ...form, akses_booking: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+            >
+              <option value="publik">Publik — Bisa dipesan semua pegawai &amp; Admin</option>
+              <option value="admin_only">
+                Khusus Internal — Terlihat di publik, hanya bisa dipesan Admin GA / Super Admin
+              </option>
+            </select>
           </div>
 
           <div>

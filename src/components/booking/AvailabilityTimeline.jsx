@@ -163,9 +163,11 @@ export function AvailabilityTimeline({
     });
   }, [jamBuka, jamTutup, closeMin, tanggal, nowParts, isToday, ongoingBooking, roomBookings, dayRecurring]);
 
+  const canSelect = typeof onSelectSlot === 'function';
   const tileStyle = {
-    available:
-      'border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:border-emerald-400 hover:bg-emerald-100 cursor-pointer dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200 dark:hover:bg-emerald-500/20',
+    available: canSelect
+      ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:border-emerald-400 hover:bg-emerald-100 cursor-pointer dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200 dark:hover:bg-emerald-500/20'
+      : 'border-emerald-200 bg-emerald-50/70 text-emerald-900 cursor-default dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200',
     occupied:
       'border-rose-200 bg-rose-50 text-rose-800 cursor-not-allowed dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-200',
     recurring:
@@ -202,7 +204,7 @@ export function AvailabilityTimeline({
       <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600 dark:text-slate-300">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-3 w-3 rounded border border-emerald-300 bg-emerald-100 dark:bg-emerald-500/30" />
-          Tersedia (klik untuk pesan)
+          {canSelect ? 'Tersedia (klik untuk pesan)' : 'Tersedia'}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-3 w-3 rounded border border-rose-300 bg-rose-100 dark:bg-rose-500/30" />

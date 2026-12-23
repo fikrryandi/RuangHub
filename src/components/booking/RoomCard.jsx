@@ -12,8 +12,10 @@ import {
   AlertTriangle,
   Sparkles,
   ArrowRight,
+  Lock,
 } from 'lucide-react';
 import { parseLayoutCapacities } from '../../utils/time';
+import { isAdminOnlyRoom } from '../../utils/roomAccess';
 
 function getFacilityIcon(name = '') {
   const lower = name.toLowerCase();
@@ -32,6 +34,7 @@ export function RoomCard({ room, liveStatus, onQuickBook, filterParams = {} }) {
     'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80';
   const facilities = room.fasilitas_list || [];
   const layouts = parseLayoutCapacities(room.tipe_layout, room.kapasitas);
+  const adminOnly = isAdminOnlyRoom(room);
 
   const badgeStyles = {
     available: {
@@ -97,6 +100,15 @@ export function RoomCard({ room, liveStatus, onQuickBook, filterParams = {} }) {
             </div>
           </div>
         )}
+        {/* Badge Khusus Internal jika ruangan hanya bisa dipesan Admin GA */}
+        {adminOnly && (!liveStatus?.sublabel || liveStatus.state === 'available') && (
+          <div className="absolute bottom-3 left-3.5 right-3.5">
+            <div className="inline-flex max-w-full items-center gap-1.5 rounded-xl bg-navy-950/85 px-3 py-1.5 text-[11px] font-bold text-gold-300 ring-1 ring-gold-400/40 backdrop-blur-md">
+              <Lock className="h-3 w-3 shrink-0 text-gold-400" />
+              <span className="truncate">Khusus Internal • Pemesanan oleh Admin GA</span>
+            </div>
+          </div>
+        )}
       </Link>
 
       {/* Detail Ruangan */}
@@ -107,6 +119,12 @@ export function RoomCard({ room, liveStatus, onQuickBook, filterParams = {} }) {
               {room.nama}
             </h3>
           </Link>
+          {adminOnly && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-900 dark:bg-amber-500/20 dark:text-amber-300">
+              <Lock className="h-2.5 w-2.5" />
+              Internal
+            </span>
+          )}
         </div>
 
         <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
@@ -164,14 +182,24 @@ export function RoomCard({ room, liveStatus, onQuickBook, filterParams = {} }) {
             >
               Detail
             </Link>
-            <button
-              type="button"
-              onClick={() => onQuickBook?.(room, filterParams)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            >
-              Pesan
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+            {adminOnly ? (
+              <span
+                title="Ruangan khusus internal — pemesanan hanya dapat dilakukan oleh Admin GA atau Super Admin."
+                className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200"
+              >
+                <Lock className="h-3.5 w-3.5" />
+                Khusus Admin GA
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onQuickBook?.(room, filterParams)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                Pesan
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         </div>
       </div>
