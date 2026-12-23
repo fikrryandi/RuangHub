@@ -8,6 +8,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { usePublicLiveData } from '../../hooks/useLiveData';
 import { prefersReducedMotion } from '../../hooks/useScrollReveal';
+import { unlockNotificationAudio } from '../../utils/sound';
 
 export function LoginPage() {
   const { isAuthenticated, isOb, login } = useAuth();
@@ -47,6 +48,7 @@ export function LoginPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    unlockNotificationAudio();
     if (!username.trim() || !password) {
       setError('Username dan password wajib diisi.');
       triggerShake();

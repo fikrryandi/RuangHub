@@ -109,10 +109,10 @@ export function LiveDataProvider({ children }) {
       if (!mountedRef.current) return;
       if (typeof document !== 'undefined' && document.hidden) {
         // Untuk sisi publik, hentikan polling saat tab tidak aktif (hemat kuota).
-        // Khusus panel admin yang sedang login, perlambat polling ke 15 detik agar
-        // notifikasi desktop & bunyi booking baru tetap masuk secara realtime di latar belakang!
+        // Khusus panel admin & OB yang sedang login, perlambat polling ke 10 detik agar
+        // notifikasi suara & desktop tetap masuk secara realtime di latar belakang!
         if (!isAdminSessionActive()) return;
-        const bgDelay = Math.max(15000, delayMs);
+        const bgDelay = Math.max(10000, delayMs);
         timerRef.current = setTimeout(() => {
           pollVersion();
         }, bgDelay);
@@ -206,7 +206,7 @@ export function LiveDataProvider({ children }) {
     const handleVisibilityChange = () => {
       if (document.hidden) {
         if (isAdminSessionActive()) {
-          scheduleNext(15000);
+          scheduleNext(10000);
         } else {
           clearTimer();
         }

@@ -34,6 +34,8 @@ export function showBrowserNotification({ title, body, tag = 'ruanghub-booking',
       badge: '/favicon.png',
       tag,
       renotify: true,
+      silent: false,
+      vibrate: [200, 100, 200],
     });
 
     notif.onclick = () => {

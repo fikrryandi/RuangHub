@@ -28,9 +28,15 @@ import { useToast } from '../../contexts/ToastContext';
 import { useLiveData } from '../../hooks/useLiveData';
 import { api } from '../../services/api';
 import {
+  initAudioAutoUnlock,
+  isAudioUnlocked,
   isNotificationSoundEnabled,
+  isVoiceAnnouncementEnabled,
+  onAudioUnlockChange,
   playNotificationChime,
   setNotificationSoundEnabled,
+  setVoiceAnnouncementEnabled,
+  unlockNotificationAudio,
 } from '../../utils/sound';
 import {
   getBrowserNotificationPermission,
@@ -93,9 +99,18 @@ export function AdminLayout() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(() => isNotificationSoundEnabled());
+  const [voiceEnabled, setVoiceEnabled] = useState(() => isVoiceAnnouncementEnabled());
+  const [audioReady, setAudioReady] = useState(() => isAudioUnlocked());
   const [browserNotifPerm, setBrowserNotifPerm] = useState(() =>
     getBrowserNotificationPermission()
   );
+
+  // Pasang auto-unlock audio pada klik/tap pertama agar suara langsung aktif di PC, Laptop, & HP
+  useEffect(() => {
+    initAudioAutoUnlock();
+    const unsub = onAudioUnlockChange((ready) => setAudioReady(ready));
+    return unsub;
+  }, []);
   const [dismissNotifBanner, setDismissNotifBanner] = useState(() => {
     try {
       return sessionStorage.getItem('ruanghub_dismiss_notif_banner') === '1';
@@ -185,9 +200,9 @@ export function AdminLayout() {
     };
   }, [isOb, obPendingCount, stats.pending, webName]);
 
-  // Khusus Role OB: Deteksi booking baru di-ACC admin -> Toast + Bunyi + Notifikasi Desktop!
+  // Khusus Role OB: Deteksi booking baru di-ACC admin -> Toast + Suara Penuh + Notifikasi Desktop!
   useEffect(() => {
-    if (!isOb || !obTasks.length) return;
+    if (!isOb || !obQuery.isSuccess) return;
     if (knownObTaskIdsRef.current === null) {
       knownObTaskIdsRef.current = new Set(obTasks.map((t) => t.id));
       return;
@@ -210,15 +225,21 @@ export function AdminLayout() {
           onClick: () => navigate('/admin/ob'),
         });
       });
-      playNotificationChime('new_booking');
+      const first = newlyApproved[0];
+      const pesanSpeech = first.pesan_ob ? ` Kebutuhan: ${first.pesan_ob}.` : '';
+      const speech =
+        newlyApproved.length === 1
+          ? `Tugas persiapan ruangan baru untuk tim OB. ${first.room_name}, atas nama ${first.nama_pemesan}.${pesanSpeech}`
+          : `Ada ${newlyApproved.length} tugas persiapan ruangan baru untuk tim OB. Silakan periksa panel OB.`;
+      playNotificationChime('ob_task', speech);
     } else {
       obTasks.forEach((t) => knownObTaskIdsRef.current.add(t.id));
     }
-  }, [isOb, obTasks, toast, navigate]);
+  }, [isOb, obQuery.isSuccess, obTasks, toast, navigate]);
 
-  // Deteksi booking baru masuk -> Toast + Bunyi Chime + Notifikasi Desktop/OS!
+  // Deteksi booking baru masuk -> Toast + Suara Penuh + Notifikasi Desktop/OS!
   useEffect(() => {
-    if (!recentBookings.length) return;
+    if (isOb || !dashboardQuery.isSuccess) return;
     if (knownBookingIdsRef.current === null) {
       knownBookingIdsRef.current = new Set(recentBookings.map((b) => b.id));
       return;
@@ -244,37 +265,82 @@ export function AdminLayout() {
           onClick: () => navigate('/admin/bookings?status=pending'),
         });
       });
-      playNotificationChime('new_booking');
+      const first = newlyArrived[0];
+      const speech =
+        newlyArrived.length === 1
+          ? `Booking ruangan baru masuk untuk ${first.room_name}, atas nama ${first.nama_pemesan} dari ${first.asal_instansi}.`
+          : `Ada ${newlyArrived.length} permintaan booking ruangan baru masuk. Silakan periksa panel admin.`;
+      playNotificationChime('new_booking', speech);
     } else {
       recentBookings.forEach((b) => knownBookingIdsRef.current.add(b.id));
     }
-  }, [recentBookings, toast, navigate]);
+  }, [isOb, dashboardQuery.isSuccess, recentBookings, toast, navigate]);
 
   const handleEnableBrowserNotif = async () => {
+    await unlockNotificationAudio();
+    setAudioReady(true);
     const perm = await requestBrowserNotificationPermission();
     setBrowserNotifPerm(perm);
     if (perm === 'granted') {
-      playNotificationChime('new_booking');
+      playNotificationChime(
+        isOb ? 'ob_task' : 'new_booking',
+        isOb
+          ? 'Notifikasi suara tim OB sudah aktif.'
+          : 'Notifikasi suara booking ruangan sudah aktif.'
+      );
       showBrowserNotification({
-        title: 'Notifikasi RuangHub Aktif!',
-        body: 'Anda akan langsung menerima pemberitahuan setiap ada booking ruangan baru masuk.',
+        title: `Notifikasi ${webName} Aktif!`,
+        body: isOb
+          ? 'Anda akan langsung mendengar suara notifikasi setiap ada tugas persiapan ruangan baru.'
+          : 'Anda akan langsung mendengar suara notifikasi setiap ada booking ruangan baru masuk.',
         tag: 'ruanghub-notif-enabled',
       });
-      toast.success('Notifikasi browser/desktop berhasil diaktifkan!');
+      toast.success('Notifikasi suara & desktop berhasil diaktifkan!');
     } else if (perm === 'denied') {
+      playNotificationChime(isOb ? 'ob_task' : 'new_booking');
       toast.warning(
-        'Izin notifikasi diblokir browser. Aktifkan lewat ikon gembok/izin situs di bilah alamat Chrome.'
+        'Notifikasi suara tetap aktif! Untuk popup desktop, izinkan notifikasi lewat ikon gembok di bilah alamat browser.'
       );
     }
   };
 
-  const handleTestLocalNotif = () => {
-    playNotificationChime('new_booking');
-    toast.info('Contoh notifikasi booking baru dari Budi Santoso - General Affair', 'Tes Notifikasi Live');
+  const handleActivateSoundOnly = async () => {
+    await unlockNotificationAudio();
+    setAudioReady(true);
+    if (!soundEnabled) {
+      setSoundEnabled(true);
+      setNotificationSoundEnabled(true);
+    }
+    playNotificationChime(
+      isOb ? 'ob_task' : 'new_booking',
+      isOb
+        ? 'Suara notifikasi tim OB aktif. Volume mengikuti volume perangkat Anda.'
+        : 'Suara notifikasi admin aktif. Volume mengikuti volume perangkat Anda.'
+    );
+    toast.success('Suara notifikasi aktif! Volume otomatis mengikuti volume perangkat Anda.');
+  };
+
+  const handleTestLocalNotif = async () => {
+    await unlockNotificationAudio();
+    setAudioReady(true);
+    if (!soundEnabled) {
+      setSoundEnabled(true);
+      setNotificationSoundEnabled(true);
+    }
+    const sampleSpeech = isOb
+      ? 'Tes suara tim OB. Tugas persiapan baru di Ruang Kalimantan, atas nama Budi Santoso.'
+      : 'Tes suara admin. Booking baru masuk untuk Ruang Kalimantan, atas nama Budi Santoso dari General Affair.';
+    playNotificationChime(isOb ? 'ob_task' : 'new_booking', sampleSpeech);
+    toast.info(
+      isOb
+        ? 'Contoh tugas OB baru: Ruang Kalimantan — Budi Santoso (volume mengikuti perangkat)'
+        : 'Contoh notifikasi booking baru dari Budi Santoso - General Affair (volume mengikuti perangkat)',
+      'Tes Notifikasi Suara Live'
+    );
     if (browserNotifPerm === 'granted') {
       showBrowserNotification({
-        title: 'Tes Notifikasi Booking — RuangHub',
-        body: 'Suara dan notifikasi desktop RuangHub berfungsi dengan baik!',
+        title: `Tes Notifikasi Suara — ${webName}`,
+        body: 'Suara notifikasi dan volume mengikuti perangkat Anda berfungsi dengan baik!',
         tag: 'ruanghub-test',
       });
     }
@@ -286,7 +352,7 @@ export function AdminLayout() {
       if (!alertedWarningsRef.current.has(key)) {
         alertedWarningsRef.current.add(key);
         toast.warning(w.message, 'Peringatan Checkout Ruangan');
-        playNotificationChime('warning');
+        playNotificationChime('warning', `Perhatian. ${w.message}`);
       }
     });
   }, [nextWarnings, toast]);
@@ -338,11 +404,29 @@ export function AdminLayout() {
     });
   };
 
-  const handleToggleSound = () => {
+  const handleToggleSound = async () => {
     const next = !soundEnabled;
     setSoundEnabled(next);
     setNotificationSoundEnabled(next);
-    toast.info(next ? 'Suara notifikasi diaktifkan.' : 'Suara notifikasi dimatikan.');
+    if (next) {
+      await unlockNotificationAudio();
+      setAudioReady(true);
+      playNotificationChime(isOb ? 'ob_task' : 'new_booking');
+      toast.success('Suara notifikasi diaktifkan (volume mengikuti perangkat Anda).');
+    } else {
+      toast.info('Suara notifikasi dimatikan.');
+    }
+  };
+
+  const handleToggleVoice = () => {
+    const next = !voiceEnabled;
+    setVoiceEnabled(next);
+    setVoiceAnnouncementEnabled(next);
+    toast.info(
+      next
+        ? 'Pengumuman suara Bahasa Indonesia diaktifkan.'
+        : 'Hanya bunyi bel notifikasi yang akan diputar.'
+    );
   };
 
   const handleLogout = async () => {
@@ -405,10 +489,29 @@ export function AdminLayout() {
               </div>
             </div>
 
-            {/* Kanan: Jam Realtime + LIVE + Notifikasi + Dark Mode + Profil */}
+            {/* Kanan: Jam Realtime + LIVE + Suara + Notifikasi + Dark Mode + Profil */}
             <div className="flex items-center gap-1.5 sm:gap-2">
               <RealtimeClock className="hidden sm:inline-flex" />
               <LiveIndicator />
+
+              {/* Tombol Cepat Suara Notifikasi (1-klik aktifkan / senyap, volume ikut perangkat) */}
+              <button
+                type="button"
+                onClick={handleToggleSound}
+                aria-label={soundEnabled ? 'Matikan suara notifikasi' : 'Aktifkan suara notifikasi'}
+                title={
+                  soundEnabled
+                    ? 'Suara notifikasi aktif (volume mengikuti perangkat Anda)'
+                    : 'Suara notifikasi dimatikan (klik untuk mengaktifkan)'
+                }
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border transition ${
+                  soundEnabled
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
+                    : 'border-slate-200 bg-white text-slate-400 hover:bg-slate-100 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400 dark:hover:bg-navy-800'
+                }`}
+              >
+                {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              </button>
 
               {/* Notifikasi Pending & Overdue */}
               <div ref={notifRef} className="relative">
@@ -466,6 +569,24 @@ export function AdminLayout() {
                           Tes
                         </button>
                       </div>
+                    </div>
+
+                    {/* Pengaturan Suara & Pengumuman Suara */}
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2 text-[11px] dark:border-navy-700 dark:bg-navy-950/60">
+                      <span className="text-slate-600 dark:text-slate-300">
+                        Volume suara otomatis mengikuti volume perangkat (PC/Laptop/HP).
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleToggleVoice}
+                        className={`shrink-0 rounded-lg px-2 py-0.5 font-bold transition ${
+                          voiceEnabled
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+                            : 'bg-slate-200 text-slate-600 dark:bg-navy-800 dark:text-slate-400'
+                        }`}
+                      >
+                        {voiceEnabled ? 'Bel + Suara Bicara' : 'Bel Saja'}
+                      </button>
                     </div>
 
                     {/* Tombol Aktivasi Browser / OS Desktop Notification */}
@@ -704,6 +825,33 @@ export function AdminLayout() {
 
         {/* Konten Utama Halaman Admin */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
+          {/* Banner 1-klik buka kunci suara jika browser baru dibuka & belum ada interaksi */}
+          {soundEnabled && !audioReady && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/80 bg-gradient-to-r from-amber-50 via-orange-50 to-yellow-50 px-4 py-3 text-xs text-amber-950 shadow-sm dark:border-amber-500/35 dark:from-amber-500/15 dark:via-orange-500/10 dark:to-navy-900 dark:text-amber-100">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-sm">
+                  <Volume2 className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="font-extrabold">
+                    Aktifkan Suara Notifikasi ({isOb ? 'Tugas OB' : 'Booking Baru'})
+                  </p>
+                  <p className="text-[11px] opacity-85">
+                    Klik tombol di samping agar browser mengizinkan bunyi bel &amp; pengumuman
+                    suara otomatis. Volume mengikuti volume perangkat Anda (Laptop, PC, atau HP).
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleActivateSoundOnly}
+                className="rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-extrabold text-navy-950 shadow-sm transition hover:bg-amber-600"
+              >
+                Aktifkan &amp; Tes Suara
+              </button>
+            </div>
+          )}
+
           {/* Ajakan 1-klik aktivasi Notifikasi Desktop/HP jika belum diizinkan */}
           {isBrowserNotificationSupported() &&
             browserNotifPerm === 'default' &&
