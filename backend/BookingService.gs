@@ -151,8 +151,17 @@ function handleCreateBooking(body, isAdminManual) {
     return {
       ok: false,
       error:
-        'Semua isian wajib (ruangan, nama, asal/instansi, keperluan, tanggal, jam mulai, dan estimasi selesai) harus diisi.',
+        'Semua isian wajib (ruangan, nama, asal/instansi, keperluan, no. HP/WhatsApp, tanggal, jam mulai, dan estimasi selesai) harus diisi.',
     };
+  }
+  if (!isAdminManual) {
+    var hpDigits = noHp.replace(/[^0-9]/g, '');
+    if (!noHp || hpDigits.length < 8 || hpDigits.length > 15) {
+      return {
+        ok: false,
+        error: 'No. HP / WhatsApp wajib diisi dengan nomor aktif (8–15 digit).',
+      };
+    }
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
     return { ok: false, error: 'Format tanggal tidak valid (gunakan YYYY-MM-DD).' };

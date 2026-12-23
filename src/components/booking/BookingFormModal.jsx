@@ -178,6 +178,11 @@ export function BookingFormModal({
     if (!form.nama_pemesan.trim()) return 'Nama lengkap wajib diisi.';
     if (!form.asal_instansi.trim()) return 'Asal / instansi wajib diisi.';
     if (!form.keperluan.trim()) return 'Keperluan / kepentingan wajib diisi.';
+    const hpDigits = form.no_hp.replace(/[^0-9]/g, '');
+    if (!form.no_hp.trim()) return 'No. HP / WhatsApp wajib diisi.';
+    if (hpDigits.length < 8 || hpDigits.length > 15) {
+      return 'No. HP / WhatsApp tidak valid (masukkan 8–15 digit nomor aktif, contoh: 08xxxxxxxxxx).';
+    }
     if (!form.tanggal) return 'Tanggal booking wajib diisi.';
     if (form.tanggal < nowParts.dateStr) return 'Tanggal tidak boleh di masa lalu.';
     if (!form.jam_mulai || !form.jam_selesai) return 'Jam mulai dan estimasi selesai wajib diisi.';
@@ -512,10 +517,13 @@ export function BookingFormModal({
 
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-                No. HP / WhatsApp <span className="font-normal text-slate-400">(opsional)</span>
+                No. HP / WhatsApp <span className="text-rose-500">*</span>
               </label>
               <input
                 type="tel"
+                required
+                minLength={8}
+                maxLength={20}
                 value={form.no_hp}
                 onChange={(e) => updateField('no_hp', e.target.value)}
                 placeholder="08xxxxxxxxxx"
