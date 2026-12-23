@@ -1,6 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   Search,
   Calendar,
@@ -19,6 +18,8 @@ import { RoomCard } from '../../components/booking/RoomCard';
 import { BookingFormModal } from '../../components/booking/BookingFormModal';
 import { RoomCardSkeleton } from '../../components/common/Skeleton';
 import { EmptyState } from '../../components/common/EmptyState';
+import { ScrollReveal } from '../../components/common/ScrollReveal';
+import { prefersReducedMotion, useScrollReveal } from '../../hooks/useScrollReveal';
 import { LAYOUT_TYPES } from '../../config/constants';
 import {
   getRoomLiveStatus,
@@ -27,9 +28,66 @@ import {
   timeToMinutes,
 } from '../../utils/time';
 
+/**
+ * Grid kartu ruangan dengan animasi muncul bergantian (stagger 100 ms) via IntersectionObserver.
+ * Dipisah ke sub-komponen agar observer selalu terpasang tepat saat data ruangan selesai dimuat.
+ */
+function AnimatedRoomGrid({ enrichedRooms, filterParams, onQuickBook }) {
+  const { ref, isVisible, canAnimate } = useScrollReveal({ threshold: 0.04 });
+
+  return (
+    <div ref={ref} className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+      {enrichedRooms.map(({ room, liveStatus }, idx) => (
+        <div
+          key={room.id}
+          className={
+            canAnimate
+              ? `rh-reveal h-full ${isVisible ? 'rh-reveal-visible' : 'rh-reveal-pending'}`
+              : 'h-full'
+          }
+          style={canAnimate ? { transitionDelay: isVisible ? `${idx * 100}ms` : '0ms' } : undefined}
+        >
+          <RoomCard
+            room={room}
+            liveStatus={liveStatus}
+            filterParams={filterParams}
+            onQuickBook={onQuickBook}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function HomePage() {
+  const location = useLocation();
   const { getSyncedNow } = useLiveData();
   const { rooms, bookings, recurringSchedules, settings, isLoading, isError } = usePublicLiveData();
+
+  useEffect(() => {
+    if (location.hash === '#katalog-ruangan') {
+      const target = document.getElementById('katalog-ruangan');
+      if (target) {
+        requestAnimationFrame(() => {
+          target.scrollIntoView({
+            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+            block: 'start',
+          });
+        });
+      }
+    }
+  }, [location.hash]);
+
+  const handleSmoothScrollToCatalog = (e) => {
+    e.preventDefault();
+    const target = document.getElementById('katalog-ruangan');
+    if (target) {
+      target.scrollIntoView({
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    }
+  };
 
   const syncedNow = getSyncedNow();
   const todayStr = getWibParts(syncedNow).dateStr;
@@ -142,33 +200,41 @@ export function HomePage() {
 
         <div className="relative mx-auto w-full px-4 pb-16 pt-8 sm:px-6 sm:pb-20 sm:pt-10 lg:px-8 xl:px-10">
           <div className="grid items-center gap-6 lg:grid-cols-12">
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4 }}
-              className="lg:col-span-7 xl:col-span-8"
-            >
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-bold text-emerald-300">
+            <div className="lg:col-span-7 xl:col-span-8">
+              <div
+                className="rh-hero-stagger inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-bold text-emerald-300"
+                style={{ animationDelay: '0ms' }}
+              >
                 <Sparkles className="h-3.5 w-3.5 text-gold-400" />
                 {settings.nama_instansi || settings.nama_web || 'Booking Ruangan'} • Ketersediaan Realtime
               </div>
 
-              <h1 className="mt-3 text-2xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">
+              <h1
+                className="rh-hero-stagger mt-3 text-2xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl"
+                style={{ animationDelay: '100ms' }}
+              >
                 Pesan Ruangan Tanpa Ribet,{' '}
                 <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-gold-300 bg-clip-text text-transparent">
                   Transparan &amp; Anti-Bentrok
                 </span>
               </h1>
 
-              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
+              <p
+                className="rh-hero-stagger mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base"
+                style={{ animationDelay: '200ms' }}
+              >
                 Temukan ruang rapat, aula seminar, hingga ruang workshop dengan status ketersediaan
                 langsung secara live. Tanpa perlu login—pesan dalam hitungan detik, check-in saat
                 mulai, dan checkout saat selesai.
               </p>
 
-              <div className="mt-5 flex flex-wrap items-center gap-3">
+              <div
+                className="rh-hero-stagger mt-5 flex flex-wrap items-center gap-3"
+                style={{ animationDelay: '320ms' }}
+              >
                 <a
                   href="#katalog-ruangan"
+                  onClick={handleSmoothScrollToCatalog}
                   className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-navy-950 shadow-glow transition hover:bg-emerald-400"
                 >
                   Jelajahi Ruangan
@@ -181,14 +247,12 @@ export function HomePage() {
                   Cek Status / Check-in &amp; Checkout
                 </Link>
               </div>
-            </motion.div>
+            </div>
 
             {/* Ringkasan Live Mini Card */}
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, delay: 0.1 }}
-              className="grid grid-cols-2 gap-3 lg:col-span-5 xl:col-span-4"
+            <div
+              className="rh-hero-stagger grid grid-cols-2 gap-3 lg:col-span-5 xl:col-span-4"
+              style={{ animationDelay: '400ms' }}
             >
               <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-md">
                 <p className="text-xs font-medium text-slate-300">Total Ruangan Aktif</p>
@@ -213,13 +277,13 @@ export function HomePage() {
                   begitu pemakai checkout.
                 </p>
               </div>
-            </motion.div>
+            </div>
           </div>
         </div>
       </section>
 
       {/* Filter & Search Bar Melayang — fluid & press pas layar */}
-      <section className="relative z-10 mx-auto -mt-10 w-full px-4 sm:px-6 lg:px-8 xl:px-10">
+      <ScrollReveal as="section" className="relative z-10 mx-auto -mt-10 w-full px-4 sm:px-6 lg:px-8 xl:px-10">
         <div className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-elevated dark:border-navy-700 dark:bg-navy-900 sm:p-5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
             {/* Kata Kunci */}
@@ -374,11 +438,14 @@ export function HomePage() {
             )}
           </div>
         </div>
-      </section>
+      </ScrollReveal>
 
       {/* Katalog Ruangan */}
-      <section id="katalog-ruangan" className="mx-auto w-full px-4 pt-8 sm:px-6 lg:px-8 xl:px-10">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <section
+        id="katalog-ruangan"
+        className="mx-auto w-full scroll-mt-20 px-4 pt-8 sm:px-6 lg:px-8 xl:px-10"
+      >
+        <ScrollReveal className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-2xl font-extrabold tracking-tight text-navy-950 dark:text-white">
               Pilihan Ruangan
@@ -388,7 +455,7 @@ export function HomePage() {
               untuk filter yang dipilih). Status diperbarui otomatis secara realtime.
             </p>
           </div>
-        </div>
+        </ScrollReveal>
 
         {isLoading ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
@@ -418,22 +485,16 @@ export function HomePage() {
             }
           />
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-            {enrichedRooms.map(({ room, liveStatus }) => (
-              <RoomCard
-                key={room.id}
-                room={room}
-                liveStatus={liveStatus}
-                filterParams={{ tanggal, jamMulai, jamSelesai }}
-                onQuickBook={(selectedRoom) => setBookingRoom(selectedRoom)}
-              />
-            ))}
-          </div>
+          <AnimatedRoomGrid
+            enrichedRooms={enrichedRooms}
+            filterParams={{ tanggal, jamMulai, jamSelesai }}
+            onQuickBook={(selectedRoom) => setBookingRoom(selectedRoom)}
+          />
         )}
       </section>
 
       {/* Cara Kerja RuangHub */}
-      <section className="mx-auto mt-14 w-full px-4 sm:px-6 lg:px-8 xl:px-10">
+      <ScrollReveal as="section" className="mx-auto mt-14 w-full px-4 sm:px-6 lg:px-8 xl:px-10">
         <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-soft dark:border-navy-800 dark:bg-navy-900 sm:p-10">
           <div className="max-w-2xl">
             <span className="text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
@@ -502,7 +563,7 @@ export function HomePage() {
             })}
           </div>
         </div>
-      </section>
+      </ScrollReveal>
 
       {/* Modal Booking Cepat */}
       <BookingFormModal

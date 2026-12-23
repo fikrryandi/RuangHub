@@ -45,6 +45,169 @@
   }
 }
 
+/* ============================================================================
+ * ANIMASI LANDING PAGE & POPUP LOGIN (HANYA transform & opacity — GPU 60fps)
+ * ============================================================================ */
+
+/* Scroll reveal: hanya aktif saat kelas .rh-reveal-pending diberikan oleh JS,
+   sehingga konten tetap 100% terlihat jika JavaScript gagal berjalan. */
+.rh-reveal {
+  transition:
+    transform 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 520ms ease-out;
+  will-change: transform, opacity;
+}
+
+.rh-reveal-pending {
+  opacity: 0;
+  transform: translate3d(0, 32px, 0);
+}
+
+.rh-reveal-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Hero staggered entrance saat halaman dibuka */
+.rh-hero-stagger {
+  animation: rhHeroFadeUp 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes rhHeroFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Navbar scrolled shadow layer (hanya animasikan opacity) */
+.rh-navbar-shadow {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  box-shadow: 0 10px 30px -8px rgba(11, 23, 42, 0.18), 0 4px 12px -4px rgba(11, 23, 42, 0.08);
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+}
+
+.dark .rh-navbar-shadow {
+  box-shadow: 0 12px 32px -6px rgba(0, 0, 0, 0.55), 0 4px 12px -4px rgba(0, 0, 0, 0.35);
+}
+
+.rh-navbar-shadow-visible {
+  opacity: 1;
+}
+
+/* Popup Login: backdrop fade-in (300ms) / fade-out (200ms) */
+.rh-login-backdrop-enter {
+  animation: rhBackdropIn 300ms ease-out forwards;
+}
+
+.rh-login-backdrop-exit {
+  animation: rhBackdropOut 200ms ease-in forwards;
+}
+
+@keyframes rhBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rhBackdropOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Popup Login: kotak membesar 0.9 -> 1 + fade-in (300ms sedikit memantul) & kebalikannya 200ms */
+.rh-login-card-enter {
+  animation: rhLoginCardIn 300ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.rh-login-card-exit {
+  animation: rhLoginCardOut 200ms ease-in forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes rhLoginCardIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes rhLoginCardOut {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+/* Kolom input popup login muncul bergantian */
+.rh-login-field {
+  animation: rhFieldIn 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes rhFieldIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Getar halus jika login gagal (hanya transform translate3d) */
+.rh-login-shake {
+  animation: rhLoginShake 380ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  will-change: transform;
+}
+
+@keyframes rhLoginShake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  18% {
+    transform: translate3d(-7px, 0, 0);
+  }
+  36% {
+    transform: translate3d(7px, 0, 0);
+  }
+  54% {
+    transform: translate3d(-5px, 0, 0);
+  }
+  72% {
+    transform: translate3d(5px, 0, 0);
+  }
+  88% {
+    transform: translate3d(-2px, 0, 0);
+  }
+}
+
 @keyframes newRowFlash {
   0% {
     background-color: rgba(16, 185, 129, 0.28);
@@ -59,11 +222,34 @@
 
 /* Hormati preferensi pengguna untuk mengurangi animasi */
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
   .animate-ping,
   .animate-pulse,
   .animate-spin,
-  .animate-new-row {
+  .animate-new-row,
+  .rh-hero-stagger,
+  .rh-login-backdrop-enter,
+  .rh-login-backdrop-exit,
+  .rh-login-card-enter,
+  .rh-login-card-exit,
+  .rh-login-field,
+  .rh-login-shake {
     animation: none !important;
+  }
+
+  .rh-reveal,
+  .rh-reveal-pending,
+  .rh-reveal-visible {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .rh-navbar-shadow {
+    transition: none !important;
   }
 }
 

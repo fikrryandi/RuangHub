@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
   Users,
   Wifi,
@@ -57,13 +56,7 @@ export function RoomCard({ room, liveStatus, onQuickBook, filterParams = {} }) {
   const BadgeIcon = st.icon;
 
   return (
-    <motion.article
-      layout
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
-      className="group flex flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-soft transition-all duration-300 hover:-translate-y-1 hover:shadow-elevated dark:border-navy-800 dark:bg-navy-900"
-    >
+    <article className="group flex h-full flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-soft transition-transform duration-300 hover:-translate-y-1 hover:shadow-elevated dark:border-navy-800 dark:bg-navy-900">
       {/* Cover Image + Live Status Overlay */}
       <Link to={`/ruangan/${room.id}`} className="relative block aspect-[16/10] overflow-hidden bg-slate-200 dark:bg-navy-800">
         <img
@@ -182,6 +175,6 @@ export function RoomCard({ room, liveStatus, onQuickBook, filterParams = {} }) {
           </div>
         </div>
       </div>
-    </motion.article>
+    </article>
   );
 }
