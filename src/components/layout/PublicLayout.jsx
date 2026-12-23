@@ -274,7 +274,7 @@ export function PublicLayout() {
           </div>
 
           <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-slate-100 pt-6 text-xs text-slate-500 dark:border-navy-800 dark:text-slate-400 sm:flex-row">
-            <p>&copy; {new Date().getFullYear()} {webName}. Seluruh hak cipta dilindungi.</p>
+            <p>&copy; {new Date().getFullYear()} GA-EHS Purwakarta. Seluruh hak cipta dilindungi.</p>
             <p>Sistem Booking Ruangan Realtime • Zona Waktu Asia/Jakarta (WIB)</p>
           </div>
         </div>
