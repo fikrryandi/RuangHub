@@ -46,12 +46,12 @@ export function Sidebar({
     return () => document.removeEventListener('keydown', handleEsc);
   }, [mobileOpen, onCloseMobile]);
 
-  const isOb = userRole === 'ob';
+  const isOb = userRole === 'tkc' || userRole === 'ob';
 
   const obMenu = [
     {
-      to: '/admin/ob',
-      label: 'Tugas Persiapan OB',
+      to: '/admin/tkc',
+      label: 'Tugas Persiapan TKC',
       icon: Coffee,
       iconColor: 'text-amber-400',
       badge: obPendingCount > 0 ? obPendingCount : null,
@@ -96,8 +96,8 @@ export function Sidebar({
       badgeVariant: overdueCount > 0 ? 'rose' : 'emerald',
     },
     {
-      to: '/admin/ob',
-      label: 'Persiapan OB',
+      to: '/admin/tkc',
+      label: 'Persiapan TKC',
       icon: Coffee,
       iconColor: 'text-orange-400',
       badge: obPendingCount > 0 ? obPendingCount : null,
@@ -250,7 +250,7 @@ export function Sidebar({
         <div className="space-y-1">
           {!isCompact && (
             <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-emerald-400/80">
-              {isOb ? 'Tim OB' : 'Operasional'}
+              {isOb ? 'Tim TKC' : 'Operasional'}
             </p>
           )}
           {(isOb ? obMenu : baseMenu).map((item) => renderNavItem(item, isCompact, isMobile))}

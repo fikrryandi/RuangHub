@@ -98,7 +98,7 @@ function sendBookingEmailHtml(recipients, booking, room, settings) {
         )
       : '') +
     (booking.keterangan ? emailRow('Keterangan', escapeHtmlEmail(booking.keterangan)) : '') +
-    (booking.pesan_ob ? emailRow('Pesan untuk OB', '<strong>' + escapeHtmlEmail(booking.pesan_ob) + '</strong>') : '') +
+    (booking.pesan_ob ? emailRow('Pesan untuk TKC', '<strong>' + escapeHtmlEmail(booking.pesan_ob) + '</strong>') : '') +
     '    </table>' +
     '    <div style="margin-top:24px;text-align:center;">' +
     '      <a href="' +
@@ -118,6 +118,7 @@ function sendBookingEmailHtml(recipients, booking, room, settings) {
     'Jadwal       : ' + booking.tanggal + ' ' + booking.jam_mulai + '-' + booking.jam_selesai + ' WIB\n' +
     'Peserta      : ' + booking.jumlah_orang + ' orang\n' +
     (booking.no_hp ? 'No. HP/WA    : ' + booking.no_hp + '\n' : '') +
+    (booking.pesan_ob ? 'Pesan TKC    : ' + booking.pesan_ob + '\n' : '') +
     '\nTinjau di Panel Admin: ' + adminBookingUrl;
 
   MailApp.sendEmail({

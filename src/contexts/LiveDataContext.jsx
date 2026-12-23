@@ -109,7 +109,7 @@ export function LiveDataProvider({ children }) {
       if (!mountedRef.current) return;
       if (typeof document !== 'undefined' && document.hidden) {
         // Untuk sisi publik, hentikan polling saat tab tidak aktif (hemat kuota).
-        // Khusus panel admin & OB yang sedang login, perlambat polling ke 10 detik agar
+        // Khusus panel admin & TKC yang sedang login, perlambat polling ke 10 detik agar
         // notifikasi suara & desktop tetap masuk secara realtime di latar belakang!
         if (!isAdminSessionActive()) return;
         const bgDelay = Math.max(10000, delayMs);

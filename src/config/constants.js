@@ -56,14 +56,14 @@ export const BLOCKING_STATUSES = ['pending', 'approved', 'berlangsung'];
 
 export const OB_STATUS = {
   belum: {
-    label: 'Menunggu Disiapkan OB',
+    label: 'Menunggu Disiapkan TKC',
     shortLabel: 'Belum Disiapkan',
     badgeClass:
       'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
     dotClass: 'bg-amber-500',
   },
   proses: {
-    label: 'Sedang Disiapkan OB',
+    label: 'Sedang Disiapkan TKC',
     shortLabel: 'Sedang Disiapkan',
     badgeClass:
       'bg-sky-100 text-sky-800 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30',

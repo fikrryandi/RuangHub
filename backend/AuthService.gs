@@ -14,7 +14,7 @@ function ensureUsersAvatarColumn(sheet) {
       .setFontColor('#ffffff')
       .setFontWeight('bold');
   }
-  // Pastikan aturan dropdown kolom Role (kolom E) mencakup superadmin, admin, dan ob
+  // Pastikan aturan dropdown kolom Role (kolom E) mencakup superadmin, admin, tkc, dan ob
   try {
     var maxRows = Math.max(sheet.getMaxRows(), 200);
     var roleRule = SpreadsheetApp.newDataValidation()
@@ -168,10 +168,10 @@ function verifySessionToken(token) {
 }
 
 /**
- * Pengaturan akun sendiri untuk Admin, Super Admin, & OB (ubah nama, foto profil, & password).
+ * Pengaturan akun sendiri untuk Admin, Super Admin, & TKC (ubah nama, foto profil, & password).
  */
 function handleUpdateOwnProfile(body) {
-  var actor = requireAuth(body.token, ['admin', 'superadmin', 'ob']);
+  var actor = requireAuth(body.token, ['admin', 'superadmin', 'tkc', 'ob']);
   var nama = sanitizeText(body.nama, 100);
   var avatarUrl = body.avatar_url !== undefined ? sanitizeText(body.avatar_url, 500) : undefined;
   var currentPassword = String(body.current_password || '');
@@ -310,7 +310,11 @@ function handleSaveUser(body) {
     .replace(/[^a-z0-9_.-]/g, '');
   var password = String(body.password || '');
   var role =
-    body.role === 'superadmin' ? 'superadmin' : body.role === 'ob' ? 'ob' : 'admin';
+    body.role === 'superadmin'
+      ? 'superadmin'
+      : body.role === 'tkc' || body.role === 'ob'
+      ? 'tkc'
+      : 'admin';
   var status = body.status === 'nonaktif' ? 'nonaktif' : 'aktif';
 
   if (!nama || !username) {

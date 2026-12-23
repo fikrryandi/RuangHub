@@ -461,7 +461,7 @@ export function BookingsPage() {
                               className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${obCfg.badgeClass}`}
                             >
                               <Coffee className="h-2.5 w-2.5" />
-                              OB: {obCfg.shortLabel}
+                              TKC: {obCfg.shortLabel}
                             </span>
                           );
                         })()}
@@ -660,7 +660,7 @@ export function BookingsPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <dt className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300">
                       <Coffee className="h-3.5 w-3.5" />
-                      Pesan &amp; Persiapan OB
+                      Pesan &amp; Persiapan TKC
                     </dt>
                     {['approved', 'berlangsung', 'selesai'].includes(detailBooking.status) && (() => {
                       const obCfg = OB_STATUS[detailBooking.status_ob] || OB_STATUS.belum;
@@ -674,11 +674,11 @@ export function BookingsPage() {
                     })()}
                   </div>
                   <dd className="mt-1 whitespace-pre-line font-medium text-amber-950 dark:text-amber-100">
-                    {detailBooking.pesan_ob || 'Tidak ada pesan khusus untuk OB.'}
+                    {detailBooking.pesan_ob || 'Tidak ada pesan khusus untuk TKC.'}
                   </dd>
                   {detailBooking.catatan_ob && (
                     <p className="mt-1 text-emerald-800 dark:text-emerald-300">
-                      <strong>Catatan OB:</strong> {detailBooking.catatan_ob}
+                      <strong>Catatan TKC:</strong> {detailBooking.catatan_ob}
                       {detailBooking.ob_updated_by ? ` (${detailBooking.ob_updated_by})` : ''}
                     </p>
                   )}

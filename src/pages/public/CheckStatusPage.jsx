@@ -397,13 +397,13 @@ export function CheckStatusPage() {
                     </div>
                   )}
 
-                  {/* Pesan untuk OB & Status Persiapan OB */}
+                  {/* Pesan untuk TKC & Status Persiapan TKC */}
                   {(b.pesan_ob || ['approved', 'berlangsung', 'selesai'].includes(b.status)) && (
                     <div className="mt-4 rounded-2xl border border-amber-200/80 bg-amber-50/60 px-4 py-3 text-xs dark:border-amber-500/30 dark:bg-amber-500/10">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 font-bold text-amber-900 dark:text-amber-200">
                           <Coffee className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                          Persiapan Tim OB
+                          Persiapan Tim TKC
                         </span>
                         {['approved', 'berlangsung', 'selesai'].includes(b.status) && (() => {
                           const obCfg = OB_STATUS[b.status_ob] || OB_STATUS.belum;
@@ -424,7 +424,7 @@ export function CheckStatusPage() {
                       )}
                       {b.catatan_ob && (
                         <p className="mt-1 text-emerald-800 dark:text-emerald-300">
-                          <strong>Catatan OB:</strong> {b.catatan_ob}
+                          <strong>Catatan TKC:</strong> {b.catatan_ob}
                         </p>
                       )}
                     </div>

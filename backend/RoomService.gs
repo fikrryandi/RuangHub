@@ -220,7 +220,7 @@ function handleCheckDriveAccess(body) {
 
 function handleUploadRoomImage(body) {
   var category = String(body.category || 'room').toLowerCase(); // room | logo | avatar
-  var allowedRoles = category === 'avatar' ? ['admin', 'superadmin', 'ob'] : ['admin', 'superadmin'];
+  var allowedRoles = category === 'avatar' ? ['admin', 'superadmin', 'tkc', 'ob'] : ['admin', 'superadmin'];
   var user = requireAuth(body.token, allowedRoles);
   var base64Data = String(body.base64 || '');
   var mimeType = String(body.mime_type || 'image/jpeg');

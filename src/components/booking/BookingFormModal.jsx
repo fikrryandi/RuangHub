@@ -354,7 +354,7 @@ export function BookingFormModal({
                 <div className="rounded-xl border border-amber-200/80 bg-amber-50/80 p-3 sm:col-span-2 dark:border-amber-500/30 dark:bg-amber-500/10">
                   <dt className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
                     <Coffee className="h-3.5 w-3.5" />
-                    Pesan untuk OB (Persiapan Ruangan)
+                    Pesan untuk TKC (Persiapan Ruangan)
                   </dt>
                   <dd className="mt-1 whitespace-pre-line text-sm font-medium text-amber-950 dark:text-amber-100">
                     {form.pesan_ob}
@@ -540,7 +540,7 @@ export function BookingFormModal({
           <div className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-3.5 dark:border-amber-500/25 dark:bg-amber-500/10">
             <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-200">
               <Coffee className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-              Pesan untuk OB / Kebutuhan Ruangan{' '}
+              Pesan untuk TKC / Kebutuhan Ruangan{' '}
               <span className="font-normal text-amber-700/80 dark:text-amber-300/75">(opsional)</span>
             </label>
             <textarea
@@ -552,7 +552,7 @@ export function BookingFormModal({
               className="w-full rounded-xl border border-amber-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
             />
             <p className="mt-1 text-[11px] text-amber-800/85 dark:text-amber-300/80">
-              Setelah booking disetujui (ACC) oleh admin, pesan ini langsung masuk ke tim OB untuk disiapkan.
+              Setelah booking disetujui (ACC) oleh admin, pesan ini langsung masuk ke tim TKC untuk disiapkan.
             </p>
           </div>
 

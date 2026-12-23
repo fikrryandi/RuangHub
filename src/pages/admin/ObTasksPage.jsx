@@ -91,9 +91,9 @@ export function ObTasksPage() {
     try {
       const res = await api.updateObStatus(task.id, nextStatus, task.catatan_ob || '');
       notifyLocalMutation(res.data_version);
-      toast.success(res.message || 'Status persiapan OB diperbarui.');
+      toast.success(res.message || 'Status persiapan TKC diperbarui.');
     } catch (err) {
-      toast.error(err.message || 'Gagal memperbarui status OB.');
+      toast.error(err.message || 'Gagal memperbarui status TKC.');
     } finally {
       setBusyId('');
     }
@@ -115,10 +115,10 @@ export function ObTasksPage() {
         catatanOb.trim()
       );
       notifyLocalMutation(res.data_version);
-      toast.success(res.message || 'Status persiapan OB diperbarui.');
+      toast.success(res.message || 'Status persiapan TKC diperbarui.');
       setNoteModal(null);
     } catch (err) {
-      toast.error(err.message || 'Gagal menyimpan status persiapan OB.');
+      toast.error(err.message || 'Gagal menyimpan status persiapan TKC.');
     } finally {
       setSavingModal(false);
     }
@@ -147,7 +147,7 @@ export function ObTasksPage() {
       key: 'proses',
       label: 'Sedang Disiapkan',
       value: stats.proses,
-      hint: 'Sedang dikerjakan OB',
+      hint: 'Sedang dikerjakan TKC',
       gradient: 'from-sky-500 via-blue-600 to-indigo-600',
       icon: Wrench,
       onClick: () => setTab('proses'),
@@ -191,7 +191,7 @@ export function ObTasksPage() {
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/20 px-3 py-1 text-[11px] font-bold text-emerald-200">
               <Sparkles className="h-3.5 w-3.5" />
-              Panel Tim OB • Update Otomatis Realtime
+              Panel Tim TKC • Update Otomatis Realtime
             </span>
             <h2 className="mt-2 text-2xl font-extrabold text-white sm:text-3xl">
               Tugas Persiapan Ruangan
@@ -273,7 +273,7 @@ export function ObTasksPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari ruangan, nama pemesan, instansi, atau isi pesan OB..."
+              placeholder="Cari ruangan, nama pemesan, instansi, atau isi pesan TKC..."
               className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3.5 text-sm text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-navy-700 dark:bg-navy-950 dark:text-white"
             />
           </div>
@@ -433,7 +433,7 @@ export function ObTasksPage() {
                     <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
                       {task.catatan_ob && (
                         <p className="font-semibold">
-                          <span className="font-extrabold">Catatan OB:</span> {task.catatan_ob}
+                          <span className="font-extrabold">Catatan TKC:</span> {task.catatan_ob}
                         </p>
                       )}
                       {task.ob_updated_by && (
@@ -556,7 +556,7 @@ export function ObTasksPage() {
 
           <div>
             <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
-              Catatan Persiapan OB (opsional)
+              Catatan Persiapan TKC (opsional)
             </label>
             <textarea
               rows={3}

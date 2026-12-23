@@ -846,7 +846,7 @@ function handleMarkNoShow(body) {
 // ============================================================================
 
 function handleGetAdminBookings(body) {
-  var actor = requireAuth(body.token, ['admin', 'superadmin', 'ob']);
+  var actor = requireAuth(body.token, ['admin', 'superadmin', 'tkc', 'ob']);
   var ver = getDataVersion();
   var now = new Date();
   var rooms = getAllRooms();
@@ -854,9 +854,9 @@ function handleGetAdminBookings(body) {
   var bookings = getAllBookings();
   var settings = getSettingsMap();
 
-  // Untuk role OB, hanya tampilkan jadwal yang sudah ACC admin (approved, berlangsung, selesai)
+  // Untuk role TKC, hanya tampilkan jadwal yang sudah ACC admin (approved, berlangsung, selesai)
   var sourceList =
-    actor.role === 'ob'
+    actor.role === 'tkc' || actor.role === 'ob'
       ? bookings.filter(function (x) {
           return ['approved', 'berlangsung', 'selesai'].indexOf(x.status) !== -1;
         })
@@ -883,11 +883,11 @@ function handleGetAdminBookings(body) {
 }
 
 /**
- * Endpoint khusus Panel OB (dapat diakses OB, Admin, & Super Admin):
- * Mengembalikan seluruh booking yang sudah ACC Admin beserta pesan_ob & status persiapan OB.
+ * Endpoint khusus Panel TKC (dapat diakses TKC, Admin, & Super Admin):
+ * Mengembalikan seluruh booking yang sudah ACC Admin beserta pesan_ob & status persiapan TKC.
  */
 function handleGetObTasks(body) {
-  requireAuth(body.token, ['ob', 'admin', 'superadmin']);
+  requireAuth(body.token, ['tkc', 'ob', 'admin', 'superadmin']);
   var ver = getDataVersion();
   var now = new Date();
   var todayStr = formatWibDate(now);
@@ -949,10 +949,10 @@ function handleGetObTasks(body) {
 }
 
 /**
- * Memperbarui status persiapan OB ('belum' | 'proses' | 'siap') & catatan OB.
+ * Memperbarui status persiapan TKC ('belum' | 'proses' | 'siap') & catatan TKC.
  */
 function handleUpdateObStatus(body) {
-  var user = requireAuth(body.token, ['ob', 'admin', 'superadmin']);
+  var user = requireAuth(body.token, ['tkc', 'ob', 'admin', 'superadmin']);
   var bookingId = String(body.booking_id || '').trim();
   var statusOb = String(body.status_ob || '').trim().toLowerCase();
   var catatanOb = sanitizeText(body.catatan_ob || '', 300);
@@ -975,7 +975,7 @@ function handleUpdateObStatus(body) {
     if (['approved', 'berlangsung'].indexOf(b.status) === -1) {
       return {
         ok: false,
-        error: 'Persiapan OB hanya dapat diperbarui untuk booking yang sudah disetujui atau sedang berlangsung.',
+        error: 'Persiapan TKC hanya dapat diperbarui untuk booking yang sudah disetujui atau sedang berlangsung.',
       };
     }
 
@@ -990,11 +990,11 @@ function handleUpdateObStatus(body) {
 
     writeLog(
       user.username,
-      'UPDATE_OB_STATUS_' + statusOb.toUpperCase(),
+      'UPDATE_TKC_STATUS_' + statusOb.toUpperCase(),
       b.kode_booking +
-        ' status OB -> ' +
+        ' status TKC -> ' +
         statusOb +
-        (catatanOb ? ' | Catatan OB: ' + catatanOb : '')
+        (catatanOb ? ' | Catatan TKC: ' + catatanOb : '')
     );
 
     return {

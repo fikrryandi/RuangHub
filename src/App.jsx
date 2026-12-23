@@ -55,11 +55,11 @@ function ProtectedRoute({ children, requireSuperAdmin = false, requireAdmin = fa
   }
 
   if (requireSuperAdmin && !isSuperAdmin) {
-    return <Navigate to={isOb ? '/admin/ob' : '/admin'} replace />;
+    return <Navigate to={isOb ? '/admin/tkc' : '/admin'} replace />;
   }
 
   if (requireAdmin && !isAdmin) {
-    return <Navigate to="/admin/ob" replace />;
+    return <Navigate to="/admin/tkc" replace />;
   }
 
   return children;
@@ -85,7 +85,7 @@ export default function App() {
                     {/* Login Admin / Super Admin */}
                     <Route path="/admin/login" element={<LoginPage />} />
 
-                    {/* Panel Admin, Super Admin, & OB */}
+                    {/* Panel Admin, Super Admin, & TKC */}
                     <Route
                       path="/admin"
                       element={
@@ -118,7 +118,8 @@ export default function App() {
                           </ProtectedRoute>
                         }
                       />
-                      <Route path="ob" element={<ObTasksPage />} />
+                      <Route path="tkc" element={<ObTasksPage />} />
+                      <Route path="ob" element={<Navigate to="/admin/tkc" replace />} />
                       <Route path="kalender" element={<CalendarPage />} />
                       <Route
                         path="ruangan"

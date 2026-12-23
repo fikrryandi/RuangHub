@@ -89,7 +89,7 @@ var HEADERS = {
 var DAYS_ID_BACKEND = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
 var BLOCKING_STATUSES = ['pending', 'approved', 'berlangsung'];
-var VALID_ROLES = ['superadmin', 'admin', 'ob'];
+var VALID_ROLES = ['superadmin', 'admin', 'tkc', 'ob'];
 var VALID_OB_STATUSES = ['belum', 'proses', 'siap'];
 
 var VALID_STATUSES = [

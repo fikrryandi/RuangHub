@@ -53,7 +53,8 @@ const PAGE_TITLES = {
   '/admin': 'Dashboard',
   '/admin/bookings': 'Manajemen Booking',
   '/admin/sedang-dipakai': 'Ruangan Sedang Dipakai',
-  '/admin/ob': 'Tugas Persiapan OB',
+  '/admin/tkc': 'Tugas Persiapan TKC',
+  '/admin/ob': 'Tugas Persiapan TKC',
   '/admin/kalender': 'Kalender Jadwal',
   '/admin/ruangan': 'Kelola Ruangan',
   '/admin/buat-booking': 'Buat Booking Manual',
@@ -76,8 +77,8 @@ export function AdminLayout() {
   const roleLabel =
     user?.role === 'superadmin'
       ? 'Super Admin'
-      : user?.role === 'ob'
-      ? 'Tim OB'
+      : user?.role === 'tkc' || user?.role === 'ob'
+      ? 'Tim TKC'
       : 'Admin';
 
   const [desktopOpen, setDesktopOpen] = useState(() => {
@@ -179,13 +180,13 @@ export function AdminLayout() {
   const webName = settings.nama_web || 'Booking Room';
   const companyName = settings.nama_instansi || '';
 
-  // Perbarui judul tab browser secara realtime jika ada booking pending / tugas OB baru
+  // Perbarui judul tab browser secara realtime jika ada booking pending / tugas TKC baru
   useEffect(() => {
     if (isOb) {
       if (obPendingCount > 0) {
-        document.title = `(${obPendingCount}) Tugas OB Baru — ${webName}`;
+        document.title = `(${obPendingCount}) Tugas TKC Baru — ${webName}`;
       } else {
-        document.title = `${webName} — Panel Tim OB Realtime`;
+        document.title = `${webName} — Panel Tim TKC Realtime`;
       }
     } else {
       const pendingCount = Number(stats.pending || 0);
@@ -200,7 +201,7 @@ export function AdminLayout() {
     };
   }, [isOb, obPendingCount, stats.pending, webName]);
 
-  // Khusus Role OB: Deteksi booking baru di-ACC admin -> Toast + Suara Penuh + Notifikasi Desktop!
+  // Khusus Role TKC: Deteksi booking baru di-ACC admin -> Toast + Suara Penuh + Notifikasi Desktop!
   useEffect(() => {
     if (!isOb || !obQuery.isSuccess) return;
     if (knownObTaskIdsRef.current === null) {
@@ -216,21 +217,21 @@ export function AdminLayout() {
         const pesanInfo = t.pesan_ob ? ` • Pesan: ${t.pesan_ob}` : '';
         toast.info(
           `${t.room_name} (${t.jam_mulai}–${t.jam_selesai} WIB) — ${t.nama_pemesan}${pesanInfo}`,
-          'Tugas Persiapan OB Baru!'
+          'Tugas Persiapan TKC Baru!'
         );
         showBrowserNotification({
           title: `Siapkan Ruangan: ${t.room_name}`,
           body: `${t.nama_pemesan} (${t.asal_instansi}) | ${formatTanggalId(t.tanggal, true)} ${t.jam_mulai}–${t.jam_selesai} WIB${pesanInfo}`,
-          tag: `ob-task-${t.id}`,
-          onClick: () => navigate('/admin/ob'),
+          tag: `tkc-task-${t.id}`,
+          onClick: () => navigate('/admin/tkc'),
         });
       });
       const first = newlyApproved[0];
       const pesanSpeech = first.pesan_ob ? ` Kebutuhan: ${first.pesan_ob}.` : '';
       const speech =
         newlyApproved.length === 1
-          ? `Tugas persiapan ruangan baru untuk tim OB. ${first.room_name}, atas nama ${first.nama_pemesan}.${pesanSpeech}`
-          : `Ada ${newlyApproved.length} tugas persiapan ruangan baru untuk tim OB. Silakan periksa panel OB.`;
+          ? `Tugas persiapan ruangan baru untuk tim TKC. ${first.room_name}, atas nama ${first.nama_pemesan}.${pesanSpeech}`
+          : `Ada ${newlyApproved.length} tugas persiapan ruangan baru untuk tim TKC. Silakan periksa panel TKC.`;
       playNotificationChime('ob_task', speech);
     } else {
       obTasks.forEach((t) => knownObTaskIdsRef.current.add(t.id));
@@ -285,7 +286,7 @@ export function AdminLayout() {
       playNotificationChime(
         isOb ? 'ob_task' : 'new_booking',
         isOb
-          ? 'Notifikasi suara tim OB sudah aktif.'
+          ? 'Notifikasi suara tim TKC sudah aktif.'
           : 'Notifikasi suara booking ruangan sudah aktif.'
       );
       showBrowserNotification({
@@ -314,7 +315,7 @@ export function AdminLayout() {
     playNotificationChime(
       isOb ? 'ob_task' : 'new_booking',
       isOb
-        ? 'Suara notifikasi tim OB aktif. Volume mengikuti volume perangkat Anda.'
+        ? 'Suara notifikasi tim TKC aktif. Volume mengikuti volume perangkat Anda.'
         : 'Suara notifikasi admin aktif. Volume mengikuti volume perangkat Anda.'
     );
     toast.success('Suara notifikasi aktif! Volume otomatis mengikuti volume perangkat Anda.');
@@ -328,12 +329,12 @@ export function AdminLayout() {
       setNotificationSoundEnabled(true);
     }
     const sampleSpeech = isOb
-      ? 'Tes suara tim OB. Tugas persiapan baru di Ruang Kalimantan, atas nama Budi Santoso.'
+      ? 'Tes suara tim TKC. Tugas persiapan baru di Ruang Kalimantan, atas nama Budi Santoso.'
       : 'Tes suara admin. Booking baru masuk untuk Ruang Kalimantan, atas nama Budi Santoso dari General Affair.';
     playNotificationChime(isOb ? 'ob_task' : 'new_booking', sampleSpeech);
     toast.info(
       isOb
-        ? 'Contoh tugas OB baru: Ruang Kalimantan — Budi Santoso (volume mengikuti perangkat)'
+        ? 'Contoh tugas TKC baru: Ruang Kalimantan — Budi Santoso (volume mengikuti perangkat)'
         : 'Contoh notifikasi booking baru dari Budi Santoso - General Affair (volume mengikuti perangkat)',
       'Tes Notifikasi Suara Live'
     );
@@ -542,7 +543,7 @@ export function AdminLayout() {
                   <div className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[92vw] rounded-2xl border border-slate-200 bg-white p-4 shadow-elevated dark:border-navy-700 dark:bg-navy-900 sm:w-96">
                     <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5 dark:border-navy-800">
                       <span className="text-sm font-extrabold text-slate-900 dark:text-white">
-                        {isOb ? 'Notifikasi Tugas OB' : 'Notifikasi Live Admin'}
+                        {isOb ? 'Notifikasi Tugas TKC' : 'Notifikasi Live Admin'}
                       </span>
                       <div className="flex items-center gap-1">
                         <button
@@ -621,7 +622,7 @@ export function AdminLayout() {
                           <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
                             <span>Perlu Disiapkan ({obPendingCount})</span>
                             <Link
-                              to="/admin/ob"
+                              to="/admin/tkc"
                               onClick={() => setNotifOpen(false)}
                               className="hover:underline"
                             >
@@ -631,7 +632,7 @@ export function AdminLayout() {
                           {obPendingTasks.slice(0, 6).map((t) => (
                             <Link
                               key={t.id}
-                              to="/admin/ob"
+                              to="/admin/tkc"
                               onClick={() => setNotifOpen(false)}
                               className="flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/80 p-2.5 text-xs text-amber-950 transition hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100"
                             >
@@ -779,7 +780,7 @@ export function AdminLayout() {
                       <p className="text-sm font-bold text-slate-900 dark:text-white">{user?.nama}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">@{user?.username}</p>
                       <span className="mt-1 inline-block rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                        {user?.role}
+                        {roleLabel}
                       </span>
                     </div>
                     <div className="mt-1 space-y-0.5">
@@ -834,7 +835,7 @@ export function AdminLayout() {
                 </span>
                 <div>
                   <p className="font-extrabold">
-                    Aktifkan Suara Notifikasi ({isOb ? 'Tugas OB' : 'Booking Baru'})
+                    Aktifkan Suara Notifikasi ({isOb ? 'Tugas TKC' : 'Booking Baru'})
                   </p>
                   <p className="text-[11px] opacity-85">
                     Klik tombol di samping agar browser mengizinkan bunyi bel &amp; pengumuman

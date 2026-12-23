@@ -118,7 +118,7 @@ function buildChimeWavUrl(type) {
       { start: 0.6, dur: 0.4, freq: 880.0 },
     ];
   } else if (type === 'ob_task') {
-    // Nada bel cerah khusus Tim OB (C5 -> E5 -> G5 -> C6)
+    // Nada bel cerah khusus Tim TKC (C5 -> E5 -> G5 -> C6)
     durationSec = 1.15;
     notes = [
       { start: 0.0, dur: 0.26, freq: 523.25 },

@@ -86,17 +86,17 @@ function setupRuangHub() {
   if (usersSheet.getLastRow() <= 1) {
     var superHash = hashSecret('RuangHub#2026');
     var adminHash = hashSecret('AdminHub#2026');
-    var obHash = hashSecret('ObHub#2026');
+    var tkcHash = hashSecret('TkcHub#2026');
     var initialUsers = [
       ['USR-001', 'Super Administrator', 'superadmin', superHash, 'superadmin', 'aktif', ''],
       ['USR-002', 'Admin Operasional', 'admin', adminHash, 'admin', 'aktif', ''],
-      ['USR-003', 'Petugas OB', 'ob', obHash, 'ob', 'aktif', ''],
+      ['USR-003', 'Petugas TKC', 'tkc', tkcHash, 'tkc', 'aktif', ''],
     ];
     usersSheet.getRange(2, 1, initialUsers.length, HEADERS.Users.length).setValues(initialUsers);
     Logger.log('Akun awal berhasil dibuat:');
     Logger.log('  Super Admin -> username: superadmin | password: RuangHub#2026');
     Logger.log('  Admin       -> username: admin      | password: AdminHub#2026');
-    Logger.log('  OB          -> username: ob         | password: ObHub#2026');
+    Logger.log('  TKC         -> username: tkc        | password: TkcHub#2026');
   }
 
   // 5. Seed 5 ruangan contoh jika sheet Rooms masih kosong
