@@ -14,6 +14,10 @@ import {
   AlertTriangle,
   X,
   Lock,
+  ChevronLeft,
+  ChevronRight,
+  Star,
+  GripVertical,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -49,6 +53,8 @@ export function RoomsManagePage() {
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [dragIdx, setDragIdx] = useState(null);
+  const [dragOverIdx, setDragOverIdx] = useState(null);
 
   const query = useQuery({
     queryKey: ['admin-bookings'],
@@ -149,13 +155,37 @@ export function RoomsManagePage() {
     }
   };
 
-  const handleRemoveImageUrl = (idxToRemove) => {
-    const list = form.gambar
+  const getImageList = (gambarStr = form.gambar) =>
+    String(gambarStr || '')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+
+  const handleRemoveImageUrl = (idxToRemove) => {
+    const list = getImageList();
     list.splice(idxToRemove, 1);
     setForm((prev) => ({ ...prev, gambar: list.join(', ') }));
+  };
+
+  const handleMoveImage = (fromIdx, toIdx) => {
+    const list = getImageList();
+    if (
+      fromIdx === toIdx ||
+      fromIdx < 0 ||
+      toIdx < 0 ||
+      fromIdx >= list.length ||
+      toIdx >= list.length
+    ) {
+      return;
+    }
+    const [moved] = list.splice(fromIdx, 1);
+    list.splice(toIdx, 0, moved);
+    setForm((prev) => ({ ...prev, gambar: list.join(', ') }));
+  };
+
+  const handleSetCoverImage = (idx) => {
+    if (idx <= 0) return;
+    handleMoveImage(idx, 0);
   };
 
   const handleSave = async (e) => {
@@ -487,30 +517,124 @@ export function RoomsManagePage() {
             </div>
 
             {form.gambar ? (
-              <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
-                {form.gambar
-                  .split(',')
-                  .map((s) => s.trim())
-                  .filter(Boolean)
-                  .map((url, idx) => (
-                    <div
-                      key={`${url}-${idx}`}
-                      className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-navy-700"
-                    >
-                      <img src={url} alt={`Foto ${idx + 1}`} className="h-full w-full object-cover" />
-                      <span className="absolute bottom-1 left-1 rounded-md bg-navy-950/75 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                        #{idx + 1}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveImageUrl(idx)}
-                        aria-label="Hapus foto dari daftar"
-                        className="absolute right-1 top-1 rounded-full bg-navy-950/85 p-1 text-white opacity-95 transition hover:bg-rose-600"
+              <div className="space-y-2.5">
+                <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                  Seret (drag) foto atau gunakan tombol <strong>← / →</strong> untuk mengatur
+                  urutan. Foto <strong>#1 Sampul</strong> otomatis tampil paling depan.
+                </p>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                  {getImageList().map((url, idx, arr) => {
+                    const isDragging = dragIdx === idx;
+                    const isDragOver = dragOverIdx === idx && dragIdx !== null && dragIdx !== idx;
+                    return (
+                      <div
+                        key={`${url}-${idx}`}
+                        draggable
+                        onDragStart={(e) => {
+                          setDragIdx(idx);
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', String(idx));
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          if (dragOverIdx !== idx) setDragOverIdx(idx);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverIdx === idx) setDragOverIdx(null);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const from = dragIdx !== null ? dragIdx : Number(e.dataTransfer.getData('text/plain'));
+                          if (!Number.isNaN(from)) {
+                            handleMoveImage(from, idx);
+                          }
+                          setDragIdx(null);
+                          setDragOverIdx(null);
+                        }}
+                        onDragEnd={() => {
+                          setDragIdx(null);
+                          setDragOverIdx(null);
+                        }}
+                        className={`group flex cursor-grab flex-col overflow-hidden rounded-xl border bg-white shadow-sm transition active:cursor-grabbing dark:bg-navy-900 ${
+                          isDragOver
+                            ? 'scale-[1.03] border-emerald-500 ring-2 ring-emerald-500/60'
+                            : idx === 0
+                            ? 'border-emerald-400 ring-1 ring-emerald-400/40 dark:border-emerald-500/60'
+                            : 'border-slate-200 dark:border-navy-700'
+                        } ${isDragging ? 'opacity-45' : 'opacity-100'}`}
                       >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
+                        <div className="relative aspect-[4/3] overflow-hidden bg-slate-100 dark:bg-navy-800">
+                          <img
+                            src={url}
+                            alt={`Foto ${idx + 1}`}
+                            draggable={false}
+                            className="h-full w-full select-none object-cover"
+                          />
+                          <span
+                            title="Seret untuk ubah urutan"
+                            className="absolute left-1 top-1 inline-flex items-center gap-0.5 rounded-md bg-navy-950/75 px-1.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm"
+                          >
+                            <GripVertical className="h-3 w-3 opacity-80" />
+                            {idx === 0 ? '#1 Sampul' : `#${idx + 1}`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveImageUrl(idx)}
+                            aria-label="Hapus foto dari daftar"
+                            title="Hapus foto"
+                            className="absolute right-1 top-1 rounded-full bg-navy-950/85 p-1 text-white opacity-95 transition hover:bg-rose-600"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+
+                        {/* Kontrol Geser Urutan (Nyaman di HP & Desktop) */}
+                        <div className="flex items-center justify-between gap-1 border-t border-slate-100 bg-slate-50/90 px-1.5 py-1 dark:border-navy-800 dark:bg-navy-950/80">
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => handleMoveImage(idx, idx - 1)}
+                              title="Geser ke kiri"
+                              aria-label="Geser foto ke kiri"
+                              className="rounded-md border border-slate-200 bg-white p-1 text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-35 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-200"
+                            >
+                              <ChevronLeft className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === arr.length - 1}
+                              onClick={() => handleMoveImage(idx, idx + 1)}
+                              title="Geser ke kanan"
+                              aria-label="Geser foto ke kanan"
+                              className="rounded-md border border-slate-200 bg-white p-1 text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-35 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-200"
+                            >
+                              <ChevronRight className="h-3 w-3" />
+                            </button>
+                          </div>
+
+                          {idx === 0 ? (
+                            <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                              <Star className="h-2.5 w-2.5 fill-current" />
+                              Utama
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleSetCoverImage(idx)}
+                              title="Jadikan foto sampul utama (#1)"
+                              className="inline-flex items-center gap-0.5 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 transition hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300"
+                            >
+                              <Star className="h-2.5 w-2.5" />
+                              Sampul
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             ) : (
               <p className="rounded-xl bg-white/80 py-4 text-center text-[11px] font-medium text-slate-400 dark:bg-navy-900/60">
