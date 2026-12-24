@@ -38,13 +38,14 @@ export function Modal({ open, onClose, title, subtitle, maxWidth = 'max-w-xl', c
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.98 }}
             transition={{ duration: 0.2 }}
-            className={`relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-elevated dark:border-navy-700 dark:bg-navy-900 sm:rounded-3xl ${maxWidth}`}
+            className={`relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-elevated dark:border-navy-700 dark:bg-navy-900 sm:rounded-3xl ${maxWidth}`}
           >
+            <div className="mx-auto mt-2.5 h-1.5 w-11 shrink-0 rounded-full bg-slate-200 dark:bg-navy-700 sm:hidden" />
             {(title || onClose) && (
-              <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 dark:border-navy-800 sm:px-6">
+              <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-4 py-3.5 dark:border-navy-800 sm:px-6 sm:py-4">
                 <div className="min-w-0">
                   {title && (
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">{title}</h3>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white sm:text-lg">{title}</h3>
                   )}
                   {subtitle && (
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
@@ -55,14 +56,14 @@ export function Modal({ open, onClose, title, subtitle, maxWidth = 'max-w-xl', c
                     type="button"
                     onClick={onClose}
                     aria-label="Tutup dialog"
-                    className="rounded-xl p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-navy-800 dark:hover:text-slate-200"
+                    className="shrink-0 rounded-xl p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-navy-800 dark:hover:text-slate-200"
                   >
                     <X className="h-5 w-5" />
                   </button>
                 )}
               </div>
             )}
-            <div className="overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">{children}</div>
+            <div className="overflow-y-auto px-4 py-4 pb-6 sm:px-6 sm:py-5">{children}</div>
           </motion.div>
         </div>
       )}

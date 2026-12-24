@@ -85,20 +85,22 @@ export function PublicLayout() {
     }`;
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-hidden bg-gradient-to-b from-slate-50 via-emerald-50/25 to-sky-50/35 dark:from-navy-950 dark:via-[#0d1c33] dark:to-navy-950">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-gradient-to-b from-slate-50 via-emerald-50/25 to-sky-50/35 dark:from-navy-950 dark:via-[#0d1c33] dark:to-navy-950">
       {/* Sticky Topbar dengan aksen garis gradien + bayangan halus setelah di-scroll */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-navy-800/90 dark:bg-navy-950/90">
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md dark:border-navy-800/90 dark:bg-navy-950/95">
         <div
           aria-hidden="true"
           className={`rh-navbar-shadow ${isScrolled ? 'rh-navbar-shadow-visible' : ''}`}
         />
         <div className="relative h-1 w-full bg-gradient-to-r from-emerald-500 via-sky-500 to-gold-400" />
-        <div className="relative mx-auto flex h-16 w-full items-center justify-between gap-2 px-3 sm:px-6 lg:px-8 xl:px-10">
-          <div className="flex items-center gap-3 md:gap-6">
+
+        {/* Baris Utama Header */}
+        <div className="relative mx-auto flex h-14 w-full items-center justify-between gap-2 px-3 sm:h-16 sm:px-6 lg:px-8 xl:px-10">
+          <div className="flex min-w-0 items-center gap-3 md:gap-6">
             <Link
               to="/"
               onClick={handleLogoClick}
-              className="shrink-0 focus:outline-none focus:ring-2 focus:ring-emerald-500 rounded-xl"
+              className="min-w-0 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
             >
               <Logo
                 size="sm"
@@ -108,28 +110,28 @@ export function PublicLayout() {
               />
             </Link>
 
-            <nav className="hidden md:flex items-center gap-1" aria-label="Navigasi utama">
+            <nav className="hidden md:flex items-center gap-1 shrink-0" aria-label="Navigasi utama">
               <NavLink to="/" end onClick={handleExploreClick} className={navLinkClass}>
                 <Building2 className="h-4 w-4" />
                 Jelajahi Ruangan
               </NavLink>
               <NavLink to="/cek-status" onClick={handleStatusClick} className={navLinkClass}>
                 <SearchCheck className="h-4 w-4" />
-                Cek Status & Checkout
+                Cek Status &amp; Checkout
               </NavLink>
             </nav>
           </div>
 
-          {/* Kanan: Realtime Clock + LIVE Indicator + Dark Mode + Admin */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <RealtimeClock />
+          {/* Kanan: Realtime Clock (desktop/tablet) + LIVE Indicator + Dark Mode + Admin + Menu HP */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <RealtimeClock className="hidden md:inline-flex" />
             <LiveIndicator />
 
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
-              className="rounded-xl border border-slate-200/80 bg-white p-2 text-slate-600 transition hover:bg-slate-100 hover:text-navy-900 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-navy-800"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-navy-900 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-navy-800"
             >
               {isDark ? <Sun className="h-4 w-4 text-gold-400" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -148,29 +150,42 @@ export function PublicLayout() {
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Buka menu navigasi"
               aria-expanded={mobileMenuOpen}
-              className="inline-flex rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-navy-700 dark:text-slate-200 dark:hover:bg-navy-800 md:hidden"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-100 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-200 dark:hover:bg-navy-800 md:hidden"
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
 
+        {/* Sub-bar Khusus Mobile: Jam Realtime + Pintasan Cek Status agar Header HP Rapi & Tidak Terpotong */}
+        <div className="relative flex items-center justify-between gap-2 border-t border-slate-100/90 bg-slate-50/90 px-3 py-1.5 dark:border-navy-800/80 dark:bg-navy-900/80 md:hidden">
+          <RealtimeClock className="border-transparent bg-transparent px-0 py-0 text-[11px] dark:border-transparent dark:bg-transparent" />
+          <Link
+            to="/cek-status"
+            onClick={handleStatusClick}
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200/80 transition active:scale-95 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30"
+          >
+            <SearchCheck className="h-3 w-3" />
+            Cek Status
+          </Link>
+        </div>
+
         {/* Mobile Nav Drawer */}
         {mobileMenuOpen && (
-          <div className="relative border-t border-slate-200 bg-white px-4 py-3 dark:border-navy-800 dark:bg-navy-900 md:hidden">
-            <nav className="flex flex-col gap-1" aria-label="Navigasi mobile">
+          <div className="relative border-t border-slate-200 bg-white px-4 py-3 shadow-lg dark:border-navy-800 dark:bg-navy-900 md:hidden">
+            <nav className="flex flex-col gap-1.5" aria-label="Navigasi mobile">
               <NavLink to="/" end className={navLinkClass} onClick={handleExploreClick}>
                 <Building2 className="h-4 w-4" />
                 Jelajahi Ruangan
               </NavLink>
               <NavLink to="/cek-status" className={navLinkClass} onClick={handleStatusClick}>
                 <SearchCheck className="h-4 w-4" />
-                Cek Status & Check-in / Checkout
+                Cek Status &amp; Check-in / Checkout
               </NavLink>
               <button
                 type="button"
                 onClick={handleOpenAdminLogin}
-                className="mt-1 inline-flex items-center gap-2 rounded-xl bg-navy-900 px-3.5 py-2.5 text-sm font-semibold text-white dark:bg-emerald-600"
+                className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-3.5 py-2.5 text-sm font-semibold text-white dark:bg-emerald-600"
               >
                 <ShieldCheck className="h-4 w-4" />
                 Masuk Panel Admin

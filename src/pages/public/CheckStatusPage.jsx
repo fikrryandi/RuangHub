@@ -130,9 +130,9 @@ export function CheckStatusPage() {
   const bookings = statusQuery.data?.bookings || [];
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
+    <div className="mx-auto w-full max-w-4xl overflow-x-clip px-3.5 py-6 sm:px-6 sm:py-10">
       {/* Header Banner Berwarna */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-navy-950 via-[#153159] to-emerald-900 p-6 text-center text-white shadow-elevated sm:p-9">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-navy-950 via-[#153159] to-emerald-900 p-5 text-center text-white shadow-elevated sm:rounded-3xl sm:p-9">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-400/25 blur-3xl"
@@ -190,8 +190,8 @@ export function CheckStatusPage() {
                 type="text"
                 value={kodeInput}
                 onChange={(e) => setKodeInput(e.target.value.toUpperCase())}
-                placeholder="Masukkan Kode Booking (Contoh: RH-2612-AB12C)"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 font-mono text-sm font-bold uppercase tracking-wider text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+                placeholder="Kode Booking (mis. RH-2612-AB12C)"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 font-mono text-xs font-bold uppercase tracking-wider text-slate-900 placeholder:font-sans placeholder:normal-case placeholder:tracking-normal focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-navy-700 dark:bg-navy-950 dark:text-white sm:text-sm"
               />
             </div>
           ) : (

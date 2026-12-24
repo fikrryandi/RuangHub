@@ -569,8 +569,8 @@ export function BookingFormModal({
           </div>
 
           {/* Tanggal & Jam */}
-          <div className="grid gap-3.5 sm:grid-cols-3">
-            <div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-3.5">
+            <div className="col-span-2 min-w-0 sm:col-span-1">
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
                 Tanggal <span className="text-rose-500">*</span>
               </label>
@@ -582,12 +582,12 @@ export function BookingFormModal({
                   min={nowParts.dateStr}
                   value={form.tanggal}
                   onChange={(e) => updateField('tanggal', e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white dark:[color-scheme:dark]"
                 />
               </div>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
                 Jam Mulai (WIB) <span className="text-rose-500">*</span>
               </label>
@@ -600,14 +600,14 @@ export function BookingFormModal({
                   max={jamTutup}
                   value={form.jam_mulai}
                   onChange={(e) => updateField('jam_mulai', e.target.value)}
-                  className="tabular-nums w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white dark:[color-scheme:dark]"
+                  className="tabular-nums w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-2.5 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white dark:[color-scheme:dark]"
                 />
               </div>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-                Estimasi Selesai (WIB) <span className="text-rose-500">*</span>
+                Estimasi Selesai <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
                 <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-600 dark:text-emerald-400" />
@@ -618,7 +618,7 @@ export function BookingFormModal({
                   max={jamTutup}
                   value={form.jam_selesai}
                   onChange={(e) => updateField('jam_selesai', e.target.value)}
-                  className="tabular-nums w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white dark:[color-scheme:dark]"
+                  className="tabular-nums w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-2.5 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white dark:[color-scheme:dark]"
                 />
               </div>
             </div>

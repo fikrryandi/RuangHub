@@ -112,10 +112,10 @@ export function RoomCard({ room, liveStatus, onQuickBook, filterParams = {} }) {
       </Link>
 
       {/* Detail Ruangan */}
-      <div className="flex flex-1 flex-col p-5">
+      <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
         <div className="flex items-start justify-between gap-2">
           <Link to={`/ruangan/${room.id}`} className="group/title min-w-0">
-            <h3 className="truncate text-lg font-extrabold text-navy-950 transition group-hover/title:text-emerald-600 dark:text-white dark:group-hover/title:text-emerald-400">
+            <h3 className="truncate text-base font-extrabold text-navy-950 transition group-hover/title:text-emerald-600 dark:text-white dark:group-hover/title:text-emerald-400 sm:text-lg">
               {room.nama}
             </h3>
           </Link>
@@ -127,7 +127,7 @@ export function RoomCard({ room, liveStatus, onQuickBook, filterParams = {} }) {
           )}
         </div>
 
-        <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+        <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300 sm:text-sm">
           {room.deskripsi}
         </p>
 
@@ -146,16 +146,16 @@ export function RoomCard({ room, liveStatus, onQuickBook, filterParams = {} }) {
         )}
 
         {/* Fasilitas Ikon */}
-        <div className="mt-3.5 flex flex-wrap gap-1.5">
+        <div className="mt-3 flex flex-wrap gap-1.5">
           {facilities.slice(0, 4).map((fac) => {
             const Icon = getFacilityIcon(fac);
             return (
               <span
                 key={fac}
-                className="inline-flex items-center gap-1 rounded-full border border-slate-200/80 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 dark:border-navy-700 dark:bg-navy-800/70 dark:text-slate-300"
+                className="inline-flex max-w-full items-center gap-1 rounded-full border border-slate-200/80 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 dark:border-navy-700 dark:bg-navy-800/70 dark:text-slate-300"
               >
-                <Icon className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                {fac}
+                <Icon className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span className="truncate">{fac}</span>
               </span>
             );
           })}
@@ -167,8 +167,8 @@ export function RoomCard({ room, liveStatus, onQuickBook, filterParams = {} }) {
         </div>
 
         {/* Footer Aksi */}
-        <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-4 mt-5 dark:border-navy-800">
-          <div className="min-w-0">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-3.5 dark:border-navy-800 sm:gap-3 sm:pt-4">
+          <div className="min-w-0 flex-1">
             <p className="text-[11px] font-medium text-slate-400">Biaya / Keterangan</p>
             <p className="truncate text-sm font-bold text-navy-900 dark:text-gold-300">
               {room.harga || 'Gratis'}
@@ -187,7 +187,7 @@ export function RoomCard({ room, liveStatus, onQuickBook, filterParams = {} }) {
                 title="Ruangan khusus internal — pemesanan hanya dapat dilakukan oleh Admin GA atau Super Admin."
                 className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200"
               >
-                <Lock className="h-3.5 w-3.5" />
+                <Lock className="h-3.5 w-3.5 shrink-0" />
                 Khusus Admin GA
               </span>
             ) : (

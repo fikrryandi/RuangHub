@@ -5,10 +5,19 @@
 @layer base {
   html {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    overflow-x: clip;
   }
 
   body {
     @apply bg-slate-50 text-slate-900 dark:bg-navy-950 dark:text-slate-100;
+    overflow-x: clip;
+  }
+
+  /* Pastikan input tanggal & waktu native di HP tidak melebar keluar kontainer */
+  input[type='date'],
+  input[type='time'] {
+    min-width: 0;
+    max-width: 100%;
   }
 
   /* Mencegah angka jam atau timer berkedip/bergeser saat berubah tiap detik */

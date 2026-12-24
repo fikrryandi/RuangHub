@@ -182,12 +182,12 @@ export function AvailabilityTimeline({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 w-full space-y-4">
       {/* Peringatan jika ruangan sedang dipakai belum checkout */}
       {ongoingBooking && (ongoingBooking.tanggal === tanggal || isToday) && (
-        <div className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-100">
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-sm text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-100 sm:p-4">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
-          <div>
+          <div className="min-w-0">
             <p className="font-bold">
               Ruangan Sedang Digunakan — Menunggu Checkout
             </p>
@@ -201,31 +201,31 @@ export function AvailabilityTimeline({
       )}
 
       {/* Legenda */}
-      <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600 dark:text-slate-300">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 sm:text-xs">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded border border-emerald-300 bg-emerald-100 dark:bg-emerald-500/30" />
+          <span className="h-3 w-3 shrink-0 rounded border border-emerald-300 bg-emerald-100 dark:bg-emerald-500/30" />
           {canSelect ? 'Tersedia (klik untuk pesan)' : 'Tersedia'}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded border border-rose-300 bg-rose-100 dark:bg-rose-500/30" />
+          <span className="h-3 w-3 shrink-0 rounded border border-rose-300 bg-rose-100 dark:bg-rose-500/30" />
           Terisi
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded border border-violet-300 bg-violet-100 dark:bg-violet-500/30" />
+          <span className="h-3 w-3 shrink-0 rounded border border-violet-300 bg-violet-100 dark:bg-violet-500/30" />
           Jadwal Tetap
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded border border-gold-400 bg-tolerance-hatch" />
-          Masa Toleransi ({settings.durasi_toleransi_menit || 30} mnt)
+          <span className="h-3 w-3 shrink-0 rounded border border-gold-400 bg-tolerance-hatch" />
+          Toleransi ({settings.durasi_toleransi_menit || 30} mnt)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded border border-amber-400 bg-amber-200 dark:bg-amber-500/40" />
-          Dipakai / Melewati Estimasi
+          <span className="h-3 w-3 shrink-0 rounded border border-amber-400 bg-amber-200 dark:bg-amber-500/40" />
+          Dipakai / Lewat Estimasi
         </span>
       </div>
 
       {/* Grid Slot 30 Menit */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+      <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3">
         {slots.map((slot) => {
           const selectable = slot.state === 'available' && typeof onSelectSlot === 'function';
           return (
@@ -234,18 +234,18 @@ export function AvailabilityTimeline({
               type="button"
               disabled={!selectable}
               onClick={() => selectable && onSelectSlot(slot.startStr)}
-              className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left transition ${tileStyle[slot.state]}`}
+              className={`flex min-w-0 w-full flex-col items-start rounded-xl border px-2.5 py-2 text-left transition sm:px-3 ${tileStyle[slot.state]}`}
               title={
                 slot.booking
                   ? `${slot.label}: ${slot.booking.jam_mulai}–${slot.booking.jam_selesai} (${slot.booking.asal_instansi})`
                   : `${slot.startStr}–${slot.endStr} WIB (${slot.label})`
               }
             >
-              <span className="tabular-nums flex items-center gap-1 text-xs font-bold">
-                <Clock className="h-3 w-3 opacity-70" />
-                {slot.startStr}–{slot.endStr}
+              <span className="tabular-nums flex w-full items-center gap-1 text-[11.5px] font-bold sm:text-xs">
+                <Clock className="h-3 w-3 shrink-0 opacity-70" />
+                <span className="truncate">{slot.startStr}–{slot.endStr}</span>
               </span>
-              <span className="mt-0.5 truncate text-[11px] font-semibold opacity-85">
+              <span className="mt-0.5 w-full truncate text-[11px] font-semibold opacity-85">
                 {slot.label}
               </span>
             </button>

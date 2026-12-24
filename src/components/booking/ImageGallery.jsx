@@ -25,9 +25,9 @@ export function ImageGallery({ images = [], roomName = 'Ruangan' }) {
   }, [lightboxOpen, list.length]);
 
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 w-full space-y-2.5 sm:space-y-3">
       {/* Main Carousel */}
-      <div className="group relative aspect-[16/9] overflow-hidden rounded-3xl bg-slate-200 shadow-soft dark:bg-navy-800">
+      <div className="group relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-slate-200 shadow-soft dark:bg-navy-800 sm:aspect-[16/9] sm:rounded-3xl">
         <img
           src={list[index]}
           alt={`${roomName} - Foto ${index + 1}`}
@@ -39,7 +39,7 @@ export function ImageGallery({ images = [], roomName = 'Ruangan' }) {
           type="button"
           onClick={() => setLightboxOpen(true)}
           aria-label="Perbesar foto ruangan"
-          className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-xl bg-navy-950/70 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-navy-950"
+          className="absolute right-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-xl bg-navy-950/75 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md transition hover:bg-navy-950 sm:right-4 sm:top-4 sm:px-3 sm:py-1.5 sm:text-xs"
         >
           <Expand className="h-3.5 w-3.5" />
           Perbesar ({index + 1}/{list.length})
@@ -51,7 +51,7 @@ export function ImageGallery({ images = [], roomName = 'Ruangan' }) {
               type="button"
               onClick={prev}
               aria-label="Foto sebelumnya"
-              className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 text-navy-950 shadow-md transition hover:bg-white dark:bg-navy-900/90 dark:text-white"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-1.5 text-navy-950 shadow-md transition hover:bg-white dark:bg-navy-900/90 dark:text-white sm:left-3 sm:p-2"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -59,7 +59,7 @@ export function ImageGallery({ images = [], roomName = 'Ruangan' }) {
               type="button"
               onClick={next}
               aria-label="Foto berikutnya"
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 text-navy-950 shadow-md transition hover:bg-white dark:bg-navy-900/90 dark:text-white"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-1.5 text-navy-950 shadow-md transition hover:bg-white dark:bg-navy-900/90 dark:text-white sm:right-3 sm:p-2"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
@@ -67,16 +67,16 @@ export function ImageGallery({ images = [], roomName = 'Ruangan' }) {
         )}
       </div>
 
-      {/* Thumbnails */}
+      {/* Thumbnails — dikurung ketat dengan w-full max-w-full agar tidak melebarkan grid mobile */}
       {list.length > 1 && (
-        <div className="flex gap-2.5 overflow-x-auto pb-1">
+        <div className="flex w-full max-w-full gap-2 overflow-x-auto pb-1 sm:gap-2.5">
           {list.map((src, i) => (
             <button
               key={src + i}
               type="button"
               onClick={() => setIndex(i)}
               aria-label={`Lihat foto ${i + 1}`}
-              className={`relative h-16 w-24 shrink-0 overflow-hidden rounded-xl border-2 transition ${
+              className={`relative h-14 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition sm:h-16 sm:w-24 ${
                 i === index
                   ? 'border-emerald-500 ring-2 ring-emerald-500/30'
                   : 'border-transparent opacity-70 hover:opacity-100'
