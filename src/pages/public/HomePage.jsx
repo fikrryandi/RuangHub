@@ -63,7 +63,7 @@ function AnimatedRoomGrid({ enrichedRooms, filterParams, onQuickBook }) {
 export function HomePage() {
   const location = useLocation();
   const { getSyncedNow } = useLiveData();
-  const { rooms, bookings, recurringSchedules, settings, isLoading, isError } = usePublicLiveData();
+  const { rooms, bookings, items, recurringSchedules, settings, isLoading, isError } = usePublicLiveData();
 
   useEffect(() => {
     if (location.hash === '#katalog-ruangan') {
@@ -579,6 +579,7 @@ export function HomePage() {
         onClose={() => setBookingRoom(null)}
         room={bookingRoom}
         bookings={bookings}
+        items={items}
         recurringSchedules={recurringSchedules}
         settings={settings}
         initialDate={tanggal}

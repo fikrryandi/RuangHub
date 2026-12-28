@@ -73,6 +73,7 @@ function handleGetPublicData() {
     server_timestamp_ms: now.getTime(),
     settings: settings,
     rooms: rooms,
+    items: getActiveItems(),
     bookings: publicBookings,
     recurring_schedules: getActiveRecurringSchedules(),
   };

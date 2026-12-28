@@ -29,6 +29,7 @@ import { SettingsPage } from './pages/admin/SettingsPage';
 import { RecurringSchedulesPage } from './pages/admin/RecurringSchedulesPage';
 import { ProfilePage } from './pages/admin/ProfilePage';
 import { ObTasksPage } from './pages/admin/ObTasksPage';
+import { ItemsManagePage } from './pages/admin/ItemsManagePage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -153,6 +154,14 @@ export default function App() {
                         element={
                           <ProtectedRoute requireSuperAdmin>
                             <RecurringSchedulesPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="barang"
+                        element={
+                          <ProtectedRoute requireSuperAdmin>
+                            <ItemsManagePage />
                           </ProtectedRoute>
                         }
                       />

@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarPlus, AlertTriangle, Coffee, Loader2, ShieldAlert } from 'lucide-react';
+import { CalendarPlus, AlertTriangle, CheckCircle2, Coffee, Loader2, Lock, Package, ShieldAlert } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLiveData } from '../../hooks/useLiveData';
 import { useToast } from '../../contexts/ToastContext';
 import { BookingSuccessCard } from '../../components/booking/BookingSuccessCard';
 import { isAdminOnlyRoom } from '../../utils/roomAccess';
+import { evaluateItemAvailability } from '../../utils/items';
 import {
   computeBlockUntil,
   evaluateRoomConflict,
@@ -32,6 +33,7 @@ export function ManualBookingPage() {
 
   const rooms = (query.data?.rooms || []).filter((r) => r.status === 'aktif');
   const bookings = query.data?.bookings || [];
+  const items = (query.data?.items || []).filter((it) => it.status === 'aktif');
   const recurringSchedules = query.data?.recurring_schedules || [];
   const settings = query.data?.settings || {};
   const jamBuka = settings.jam_buka || '07:00';
@@ -45,6 +47,7 @@ export function ManualBookingPage() {
     keperluan: '',
     keterangan: '',
     pesan_ob: '',
+    barang_pinjam: [],
     no_hp: '',
     tanggal: todayStr,
     jam_mulai: '09:00',
@@ -80,6 +83,32 @@ export function ManualBookingPage() {
   }, [effectiveRoomId, form.tanggal, form.jam_mulai, form.jam_selesai, bookings, recurringSchedules, settings, syncedNow]);
 
   const blockUntil = computeBlockUntil(form.jam_selesai, toleransi, jamTutup);
+
+  const evaluatedItems = useMemo(() => {
+    return items.map((item) => ({
+      item,
+      availability: evaluateItemAvailability({
+        item,
+        tanggal: form.tanggal,
+        jamMulai: form.jam_mulai,
+        jamSelesai: form.jam_selesai,
+        bookings,
+        settings,
+        syncedNow,
+      }),
+    }));
+  }, [items, form.tanggal, form.jam_mulai, form.jam_selesai, bookings, settings, syncedNow]);
+
+  const toggleItem = (itemId, isAvailable) => {
+    setForm((prev) => {
+      const exists = prev.barang_pinjam.includes(itemId);
+      if (exists) {
+        return { ...prev, barang_pinjam: prev.barang_pinjam.filter((id) => id !== itemId) };
+      }
+      if (!isAvailable && !(isSuperAdmin && prev.override)) return prev;
+      return { ...prev, barang_pinjam: [...prev.barang_pinjam, itemId] };
+    });
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -121,7 +150,7 @@ export function ManualBookingPage() {
           result={result}
           onClose={() => {
             setResult(null);
-            setForm((p) => ({ ...p, nama_pemesan: '', asal_instansi: '', keterangan: '', pesan_ob: '', no_hp: '', catatan_admin: '', override: false }));
+            setForm((p) => ({ ...p, nama_pemesan: '', asal_instansi: '', keterangan: '', pesan_ob: '', barang_pinjam: [], no_hp: '', catatan_admin: '', override: false }));
           }}
         />
       </div>
@@ -323,17 +352,77 @@ export function ManualBookingPage() {
         <div className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-3.5 dark:border-amber-500/25 dark:bg-amber-500/10">
           <label className="mb-1 flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-200">
             <Coffee className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-            Pesan untuk TKC / Kebutuhan Ruangan (opsional)
+            Pesan untuk TKC / Kebutuhan Ruangan (opsional untuk booking manual)
           </label>
           <textarea
             rows={2}
             maxLength={500}
             value={form.pesan_ob}
             onChange={(e) => setForm({ ...form, pesan_ob: e.target.value })}
-            placeholder="Contoh: Siapkan air mineral, kopi/teh, proyektor, 2 mic wireless, tata kursi kelas..."
+            placeholder='Internal: mis. air mineral, kopi/teh, tata kursi | APM: isi "-"'
             className="w-full rounded-xl border border-amber-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none dark:border-navy-700 dark:bg-navy-950 dark:text-white"
           />
         </div>
+
+        {evaluatedItems.length > 0 && (
+          <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-3.5 dark:border-indigo-500/25 dark:bg-indigo-500/10">
+            <label className="mb-2 flex items-center gap-1.5 text-xs font-bold text-indigo-950 dark:text-indigo-200">
+              <Package className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+              Pinjam Barang Resepsionis (opsional)
+            </label>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {evaluatedItems.map(({ item, availability }) => {
+                const selected = form.barang_pinjam.includes(item.id);
+                const disabled = !availability.available && !selected && !(isSuperAdmin && form.override);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => toggleItem(item.id, availability.available)}
+                    className={`flex items-start gap-2.5 rounded-xl border p-2.5 text-left transition ${
+                      selected
+                        ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-500/20 dark:border-indigo-400 dark:bg-indigo-500/20'
+                        : disabled
+                        ? 'cursor-not-allowed border-slate-200 bg-slate-100 opacity-70 dark:border-navy-700 dark:bg-navy-900/70'
+                        : 'border-slate-200 bg-white hover:border-indigo-300 dark:border-navy-700 dark:bg-navy-950'
+                    }`}
+                  >
+                    <span
+                      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                        selected
+                          ? 'border-indigo-600 bg-indigo-600 text-white'
+                          : disabled
+                          ? 'border-slate-300 bg-slate-200 text-slate-500'
+                          : 'border-slate-300 bg-white'
+                      }`}
+                    >
+                      {disabled ? (
+                        <Lock className="h-2.5 w-2.5" />
+                      ) : selected ? (
+                        <CheckCircle2 className="h-3 w-3" />
+                      ) : null}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                        {item.nama}
+                      </p>
+                      <span
+                        className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          availability.available
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                            : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
+                        }`}
+                      >
+                        {availability.statusText}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div>
           <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">

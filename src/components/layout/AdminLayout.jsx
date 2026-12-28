@@ -42,7 +42,7 @@ import {
   requestBrowserNotificationPermission,
   showBrowserNotification,
 } from '../../utils/notifications';
-import { formatTanggalId } from '../../utils/time';
+import { formatTanggalId, getWibParts, timeToMinutes } from '../../utils/time';
 
 const SIDEBAR_OPEN_KEY = 'ruanghub_sidebar_desktop_open';
 const SIDEBAR_COMPACT_KEY = 'ruanghub_sidebar_compact';
@@ -59,6 +59,7 @@ const PAGE_TITLES = {
   '/admin/buat-booking': 'Buat Booking Manual',
   '/admin/profil': 'Pengaturan Akun & Profil',
   '/admin/jadwal-tetap': 'Jadwal Tetap Mingguan',
+  '/admin/barang': 'Barang Resepsionis',
   '/admin/kelola-admin': 'Kelola Akun Admin',
   '/admin/laporan': 'Statistik & Laporan',
   '/admin/log': 'Log Aktivitas Live',
@@ -69,7 +70,7 @@ export function AdminLayout() {
   const { user, isSuperAdmin, isOb, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const { toast } = useToast();
-  const { apiConfigured, syncServerTime } = useLiveData();
+  const { apiConfigured, syncServerTime, getSyncedNow } = useLiveData();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -125,6 +126,16 @@ export function AdminLayout() {
   const knownBookingIdsRef = useRef(null);
   const knownObTaskIdsRef = useRef(null);
   const alertedWarningsRef = useRef(new Set());
+  const alertedOverdueRef = useRef(new Map());
+  const [overdueTick, setOverdueTick] = useState(0);
+
+  // Tick tiap 15 detik untuk mendeteksi booking melewati estimasi selesai secara realtime
+  // bahkan ketika data_version di server belum berubah
+  useEffect(() => {
+    if (isOb) return undefined;
+    const timer = setInterval(() => setOverdueTick((t) => t + 1), 15000);
+    return () => clearInterval(timer);
+  }, [isOb]);
 
   // Query ringkasan dashboard live (khusus Admin & Super Admin)
   const dashboardQuery = useQuery({
@@ -164,8 +175,31 @@ export function AdminLayout() {
     () => recentBookings.filter((b) => b.status === 'pending'),
     [recentBookings]
   );
-  const overdueBookings = dashboardQuery.data?.overdue_bookings || [];
+  const serverOverdueBookings = dashboardQuery.data?.overdue_bookings || [];
+  const activeBookings = dashboardQuery.data?.active_bookings || [];
   const nextWarnings = dashboardQuery.data?.next_booking_warnings || [];
+
+  // Gabungkan data overdue dari server + kalkulasi realtime jam sekarang terhadap sesi berlangsung
+  const overdueBookings = useMemo(() => {
+    const nowParts = getWibParts(getSyncedNow());
+    const map = new Map();
+    serverOverdueBookings.forEach((b) => {
+      if (b?.id) map.set(b.id, b);
+    });
+    activeBookings.forEach((b) => {
+      if (!b || b.status !== 'berlangsung') return;
+      const endMin = timeToMinutes(b.jam_selesai);
+      const isPast =
+        b.tanggal < nowParts.dateStr ||
+        (b.tanggal === nowParts.dateStr && nowParts.totalMinutes > endMin);
+      if (isPast) {
+        const overdueMins =
+          b.tanggal === nowParts.dateStr ? Math.max(1, nowParts.totalMinutes - endMin) : 60;
+        map.set(b.id, { ...b, is_overdue: true, overdue_minutes: overdueMins });
+      }
+    });
+    return Array.from(map.values());
+  }, [serverOverdueBookings, activeBookings, getSyncedNow, overdueTick]);
 
   const obTasks = obQuery.data?.tasks || [];
   const obPendingTasks = useMemo(
@@ -347,6 +381,50 @@ export function AdminLayout() {
     }
   };
 
+  // Deteksi booking melewati batas waktu estimasi (overdue) -> Toast + Suara + Notifikasi Desktop ke Admin GA!
+  useEffect(() => {
+    if (isOb || !dashboardQuery.isSuccess) return;
+    const nowMs = Date.now();
+    const REMINDER_COOLDOWN_MS = 10 * 60 * 1000; // Ingatkan ulang setiap 10 menit bila belum checkout
+
+    const activeOverdueIds = new Set(overdueBookings.map((b) => b.id));
+    for (const key of alertedOverdueRef.current.keys()) {
+      if (!activeOverdueIds.has(key)) {
+        alertedOverdueRef.current.delete(key);
+      }
+    }
+
+    const toAlert = overdueBookings.filter((item) => {
+      const lastMs = alertedOverdueRef.current.get(item.id) || 0;
+      return nowMs - lastMs >= REMINDER_COOLDOWN_MS;
+    });
+
+    if (toAlert.length > 0) {
+      toAlert.forEach((item) => {
+        alertedOverdueRef.current.set(item.id, nowMs);
+        const minsInfo =
+          item.overdue_minutes > 0 ? ` (+${item.overdue_minutes} menit)` : '';
+        toast.warning(
+          `${item.room_name} dipakai oleh ${item.nama_pemesan} (${item.asal_instansi}) sudah melewati estimasi ${item.jam_selesai} WIB${minsInfo} dan belum checkout.`,
+          'Booking Melewati Batas Waktu!'
+        );
+        showBrowserNotification({
+          title: `Melewati Batas: ${item.room_name}`,
+          body: `${item.nama_pemesan} (${item.asal_instansi}) melewati estimasi selesai ${item.jam_selesai} WIB dan belum checkout.`,
+          tag: `overdue-${item.id}`,
+          onClick: () => navigate('/admin/sedang-dipakai'),
+        });
+      });
+
+      const first = toAlert[0];
+      const speech =
+        toAlert.length === 1
+          ? `Perhatian Admin GA. ${first.room_name} yang digunakan oleh ${first.nama_pemesan} telah melewati batas waktu estimasi pukul ${first.jam_selesai} WIB dan belum checkout.`
+          : `Perhatian Admin GA. Ada ${toAlert.length} ruangan yang telah melewati batas waktu estimasi dan belum checkout. Silakan periksa menu Ruangan Sedang Dipakai.`;
+      playNotificationChime('warning', speech);
+    }
+  }, [isOb, dashboardQuery.isSuccess, overdueBookings, toast, navigate]);
+
   useEffect(() => {
     nextWarnings.forEach((w) => {
       const key = `${w.booking_id}:${w.message}`;
@@ -440,9 +518,11 @@ export function AdminLayout() {
     return PAGE_TITLES[location.pathname] || 'Panel Admin RuangHub';
   }, [location.pathname]);
 
+  const liveOverdueCount = Math.max(Number(stats.overdue_rooms || 0), overdueBookings.length);
+
   const totalNotifCount = isOb
     ? obPendingCount
-    : (stats.pending || 0) + (stats.overdue_rooms || 0) + (stats.no_show_action || 0);
+    : (stats.pending || 0) + liveOverdueCount + (stats.no_show_action || 0);
 
   return (
     <div className="flex min-h-screen items-stretch bg-gradient-to-br from-slate-50 via-sky-50/40 to-emerald-50/40 dark:from-navy-950 dark:via-[#0d1d35] dark:to-navy-950">
@@ -456,7 +536,7 @@ export function AdminLayout() {
         onCloseMobile={() => setMobileOpen(false)}
         pendingCount={stats.pending || 0}
         activeRoomsCount={stats.active_rooms || 0}
-        overdueCount={stats.overdue_rooms || 0}
+        overdueCount={liveOverdueCount}
         obPendingCount={obPendingCount}
         logoUrl={settings.logo_url}
         appName={webName}

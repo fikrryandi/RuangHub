@@ -6,7 +6,7 @@
  * ============================================================================
  */
 
-var BOOKING_PLAIN_TEXT_COLS = [1, 2, 3, 4, 9, 10, 11, 12, 13, 15, 16, 17, 21, 22, 24, 27];
+var BOOKING_PLAIN_TEXT_COLS = [1, 2, 3, 4, 9, 10, 11, 12, 13, 15, 16, 17, 21, 22, 24, 27, 28, 29];
 
 /**
  * Memastikan kolom OB (pesan_ob, status_ob, catatan_ob, ob_updated_by, ob_updated_at)
@@ -131,6 +131,9 @@ function handleCreateBooking(body, isAdminManual) {
   var keperluan = sanitizeText(body.keperluan, 150);
   var keterangan = sanitizeText(body.keterangan || '', 400);
   var pesanOb = sanitizeText(body.pesan_ob || '', 500);
+  var rawBarangPinjam = Array.isArray(body.barang_pinjam)
+    ? body.barang_pinjam
+    : parseBorrowedItems(body.barang_pinjam);
   var noHp = sanitizePhone(body.no_hp || '');
   var tanggal = String(body.tanggal || '').trim();
   var jamMulai = normalizeTimeStr(body.jam_mulai);
@@ -160,6 +163,13 @@ function handleCreateBooking(body, isAdminManual) {
       return {
         ok: false,
         error: 'No. HP / WhatsApp wajib diisi dengan nomor aktif (8–15 digit).',
+      };
+    }
+    if (!pesanOb) {
+      return {
+        ok: false,
+        error:
+          'Pesan untuk TKC wajib diisi (khusus internal perusahaan; jika Anda dari APM cukup isi tanda "-").',
       };
     }
   }
@@ -296,6 +306,38 @@ function handleCreateBooking(body, isAdminManual) {
       }
     }
 
+    var itemCheck = checkItemsAvailabilityConflict({
+      itemIds: rawBarangPinjam,
+      tanggal: tanggal,
+      startMin: startMin,
+      blockUntilMin: blockUntilMin,
+      allBookings: allBookings,
+      settings: settings,
+      now: now,
+      excludeBookingId: null,
+    });
+    if (itemCheck.conflict && !overrideFlag) {
+      return {
+        ok: false,
+        code: 'ITEM_CONFLICT',
+        error: itemCheck.reason,
+      };
+    }
+    var resolvedItems = itemCheck.resolvedItems || [];
+    if (itemCheck.conflict && overrideFlag && rawBarangPinjam.length) {
+      var allItemsOverride = getAllItems();
+      var itemMapOv = {};
+      allItemsOverride.forEach(function (it) {
+        itemMapOv[it.id] = it;
+      });
+      resolvedItems = rawBarangPinjam
+        .map(function (entry) {
+          var idVal = typeof entry === 'object' && entry ? String(entry.id || '') : String(entry || '');
+          return itemMapOv[idVal] ? { id: itemMapOv[idVal].id, nama: itemMapOv[idVal].nama } : null;
+        })
+        .filter(Boolean);
+    }
+
     var id = 'BK-' + Utilities.getUuid().slice(0, 8).toUpperCase();
     var kodeBooking = generateUniqueBookingCode(allBookings);
     var plainPin = generateRandomPin(6);
@@ -335,6 +377,8 @@ function handleCreateBooking(body, isAdminManual) {
       '',
       '',
       '',
+      '',
+      JSON.stringify(resolvedItems),
     ];
 
     var sheet = getSheet(SHEET_NAMES.BOOKINGS);
@@ -351,6 +395,14 @@ function handleCreateBooking(body, isAdminManual) {
       ? 'CREATE_MANUAL_BOOKING'
       : 'CREATE_BOOKING';
     var actorLabel = actorUser ? actorUser.username : 'public:' + namaPemesan;
+    var itemsSummary = resolvedItems.length
+      ? ' | Barang: ' +
+        resolvedItems
+          .map(function (it) {
+            return it.nama;
+          })
+          .join(', ')
+      : '';
     writeLog(
       actorLabel,
       logAction,
@@ -366,6 +418,7 @@ function handleCreateBooking(body, isAdminManual) {
         ' (blokir s/d ' +
         jamBlokirSampai +
         ')' +
+        itemsSummary +
         (overrideFlag ? ' | OVERRIDE: ' + catatanAdmin : '')
     );
 
@@ -387,6 +440,9 @@ function handleCreateBooking(body, isAdminManual) {
         keterangan: keterangan,
         pesan_ob: pesanOb,
         status_ob: 'belum',
+        foto_ob: '',
+        foto_ob_list: [],
+        barang_pinjam: resolvedItems,
         no_hp: noHp,
         tanggal: tanggal,
         jam_mulai: jamMulai,
@@ -894,6 +950,7 @@ function handleGetAdminBookings(body) {
     server_timestamp_ms: now.getTime(),
     bookings: enriched,
     rooms: rooms,
+    items: getAllItems(),
     recurring_schedules: getActiveRecurringSchedules(),
     settings: settings,
   };
@@ -973,6 +1030,12 @@ function handleUpdateObStatus(body) {
   var bookingId = String(body.booking_id || '').trim();
   var statusOb = String(body.status_ob || '').trim().toLowerCase();
   var catatanOb = sanitizeText(body.catatan_ob || '', 300);
+  var hasFotoParam = body.foto_ob !== undefined;
+  var fotoOb = '';
+  if (hasFotoParam) {
+    var rawFoto = Array.isArray(body.foto_ob) ? body.foto_ob.join(', ') : String(body.foto_ob || '');
+    fotoOb = sanitizeText(rawFoto, 3000);
+  }
 
   if (!bookingId || VALID_OB_STATUSES.indexOf(statusOb) === -1) {
     return { ok: false, error: 'Parameter booking_id atau status_ob tidak valid.' };
@@ -996,12 +1059,15 @@ function handleUpdateObStatus(body) {
       };
     }
 
+    var finalFotoOb = hasFotoParam ? fotoOb : b.foto_ob || '';
+    var fotoList = parseFotoObList(finalFotoOb);
     var nowIso = new Date().toISOString();
     updateBookingFieldsByRow(found.rowIndex, {
       status_ob: statusOb,
       catatan_ob: catatanOb ? escapeFormula(catatanOb) : b.catatan_ob || '',
       ob_updated_by: escapeFormula(user.nama),
       ob_updated_at: nowIso,
+      foto_ob: escapeFormula(finalFotoOb),
       updated_at: nowIso,
     });
 
@@ -1011,7 +1077,8 @@ function handleUpdateObStatus(body) {
       b.kode_booking +
         ' status TKC -> ' +
         statusOb +
-        (catatanOb ? ' | Catatan TKC: ' + catatanOb : '')
+        (catatanOb ? ' | Catatan TKC: ' + catatanOb : '') +
+        (fotoList.length ? ' | Foto dokumentasi: ' + fotoList.length + ' file' : '')
     );
 
     return {
@@ -1020,6 +1087,8 @@ function handleUpdateObStatus(body) {
       status_ob: statusOb,
       ob_updated_by: user.nama,
       ob_updated_at: nowIso,
+      foto_ob: finalFotoOb,
+      foto_ob_list: fotoList,
     };
   } finally {
     lock.releaseLock();
@@ -1326,6 +1395,18 @@ function handleDeleteBooking(body) {
 // SANITASI & ENRICHMENT BOOKING
 // ============================================================================
 
+function parseFotoObList(raw) {
+  if (!raw) return [];
+  return String(raw)
+    .split(',')
+    .map(function (u) {
+      return u.trim();
+    })
+    .filter(function (u) {
+      return u.indexOf('http') === 0;
+    });
+}
+
 function sanitizePublicBooking(b) {
   return {
     id: b.id,
@@ -1342,6 +1423,7 @@ function sanitizePublicBooking(b) {
     status: b.status,
     checkin_at: b.checkin_at,
     checkout_at: b.checkout_at,
+    barang_pinjam: parseBorrowedItems(b.barang_pinjam),
   };
 }
 
@@ -1355,6 +1437,9 @@ function enrichPublicStatusBooking(b, roomsMap, settings, now) {
   safe.catatan_ob = b.catatan_ob || '';
   safe.ob_updated_by = b.ob_updated_by || '';
   safe.ob_updated_at = b.ob_updated_at || '';
+  safe.foto_ob = b.foto_ob || '';
+  safe.foto_ob_list = parseFotoObList(b.foto_ob);
+  safe.barang_pinjam = parseBorrowedItems(b.barang_pinjam);
   safe.catatan_admin = b.catatan_admin;
   safe.checkout_oleh = b.checkout_oleh;
   safe.created_at = b.created_at;
@@ -1408,6 +1493,9 @@ function enrichAdminBooking(b, roomsMap, settings, now, allBookings) {
   copy.catatan_ob = b.catatan_ob || '';
   copy.ob_updated_by = b.ob_updated_by || '';
   copy.ob_updated_at = b.ob_updated_at || '';
+  copy.foto_ob = b.foto_ob || '';
+  copy.foto_ob_list = parseFotoObList(b.foto_ob);
+  copy.barang_pinjam = parseBorrowedItems(b.barang_pinjam);
 
   var todayStr = formatWibDate(now);
   var nowMin = getWibMinutesNow(now);

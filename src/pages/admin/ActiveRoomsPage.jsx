@@ -9,8 +9,10 @@ import {
   Phone,
   Building2,
   CheckCircle2,
+  Package,
 } from 'lucide-react';
 import { api } from '../../services/api';
+import { parseBorrowedItems } from '../../utils/items';
 import { useLiveData } from '../../hooks/useLiveData';
 import { useToast } from '../../contexts/ToastContext';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
@@ -181,6 +183,25 @@ export function ActiveRoomsPage() {
                     </dd>
                   </div>
                 </dl>
+
+                {parseBorrowedItems(b.barang_pinjam).length > 0 && (
+                  <div className="mt-3.5 rounded-2xl border border-indigo-200/80 bg-indigo-50/70 px-3.5 py-2.5 text-xs dark:border-indigo-500/30 dark:bg-indigo-500/10">
+                    <p className="flex items-center gap-1.5 font-extrabold text-indigo-800 dark:text-indigo-300">
+                      <Package className="h-3.5 w-3.5" />
+                      Barang Dipinjam (Pastikan Dikembalikan Saat Checkout):
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {parseBorrowedItems(b.barang_pinjam).map((it) => (
+                        <span
+                          key={it.id}
+                          className="rounded-lg bg-white px-2 py-0.5 text-[11px] font-bold text-indigo-800 ring-1 ring-indigo-200 dark:bg-navy-900 dark:text-indigo-200 dark:ring-indigo-500/40"
+                        >
+                          {it.nama}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="border-t border-slate-100 bg-slate-50/70 p-4 dark:border-navy-800 dark:bg-navy-950/50">

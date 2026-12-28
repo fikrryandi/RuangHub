@@ -149,6 +149,7 @@ function clearAllRuangHubCache() {
     'rooms_all_v_' + ver,
     'settings_v_' + ver,
     'recurring_all_v_' + ver,
+    'items_all_v_' + ver,
   ]);
 }
 

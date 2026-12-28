@@ -145,6 +145,14 @@ function doPost(e) {
         return jsonResponse(handleToggleRecurringSchedule(body));
       case 'deleteRecurringSchedule':
         return jsonResponse(handleDeleteRecurringSchedule(body));
+      case 'getItems':
+        return jsonResponse(handleGetItems(body));
+      case 'saveItem':
+        return jsonResponse(handleSaveItem(body));
+      case 'toggleItemStatus':
+        return jsonResponse(handleToggleItemStatus(body));
+      case 'deleteItem':
+        return jsonResponse(handleDeleteItem(body));
       case 'testAdminNotification':
         return jsonResponse(handleTestAdminNotification(body));
 

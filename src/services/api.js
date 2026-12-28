@@ -256,8 +256,26 @@ export const api = {
 
   // --- TKC (Tim Persiapan Ruangan) ---
   getObTasks: () => requestPost('getObTasks', {}, true),
-  updateObStatus: (booking_id, status_ob, catatan_ob = '') =>
-    requestPost('updateObStatus', { booking_id, status_ob, catatan_ob }, true),
+  updateObStatus: (booking_id, status_ob, catatan_ob = '', foto_ob = undefined) => {
+    const payload = { booking_id, status_ob, catatan_ob };
+    if (foto_ob !== undefined) {
+      payload.foto_ob = foto_ob;
+    }
+    return requestPost('updateObStatus', payload, true);
+  },
+  uploadTkcImage: (base64, file_name, mime_type, label = 'TKC') =>
+    requestPost(
+      'uploadRoomImage',
+      { base64, file_name, mime_type, room_name: label, category: 'tkc' },
+      true,
+      45000
+    ),
+
+  // --- Barang Pinjaman Resepsionis ---
+  getItems: () => requestPost('getItems', {}, true),
+  saveItem: (payload) => requestPost('saveItem', payload, true),
+  toggleItemStatus: (item_id) => requestPost('toggleItemStatus', { item_id }, true),
+  deleteItem: (item_id) => requestPost('deleteItem', { item_id }, true),
 
   // --- Admin & Superadmin ---
   getAdminDashboard: () => requestPost('getAdminDashboard', {}, true),

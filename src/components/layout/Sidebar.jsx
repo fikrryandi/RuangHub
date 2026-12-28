@@ -15,6 +15,7 @@ import {
   ScrollText,
   Settings,
   Repeat,
+  Package,
   X,
   PanelLeftClose,
   PanelLeftOpen,
@@ -137,6 +138,7 @@ export function Sidebar({
 
   const superAdminMenu = [
     { to: '/admin/jadwal-tetap', label: 'Jadwal Tetap', icon: Repeat, iconColor: 'text-violet-400' },
+    { to: '/admin/barang', label: 'Barang Resepsionis', icon: Package, iconColor: 'text-sky-400' },
     { to: '/admin/kelola-admin', label: 'Kelola Admin', icon: Users, iconColor: 'text-cyan-400' },
     { to: '/admin/log', label: 'Log Aktivitas', icon: ScrollText, iconColor: 'text-indigo-400' },
     { to: '/admin/pengaturan', label: 'Pengaturan Web', icon: Settings, iconColor: 'text-emerald-400' },

@@ -18,8 +18,11 @@ import {
   PartyPopper,
   Loader2,
   BellRing,
+  Package,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { api } from '../../services/api';
+import { parseBorrowedItems } from '../../utils/items';
 import { useLiveData } from '../../hooks/useLiveData';
 import { useToast } from '../../contexts/ToastContext';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -427,6 +430,54 @@ export function CheckStatusPage() {
                           <strong>Catatan TKC:</strong> {b.catatan_ob}
                         </p>
                       )}
+                      {(b.foto_ob_list || []).length > 0 && (
+                        <div className="mt-2">
+                          <p className="mb-1 flex items-center gap-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                            <ImageIcon className="h-3.5 w-3.5" />
+                            Foto Kesiapan Ruangan ({b.foto_ob_list.length})
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {b.foto_ob_list.map((url, idx) => (
+                              <a
+                                key={`${b.id}-pub-foto-${idx}`}
+                                href={url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="block h-14 w-18 overflow-hidden rounded-lg border border-emerald-300 bg-white shadow-xs transition hover:scale-105"
+                              >
+                                <img
+                                  src={url}
+                                  alt={`Foto Kesiapan TKC ${idx + 1}`}
+                                  className="h-full w-full object-cover"
+                                />
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Barang Pinjaman Resepsionis */}
+                  {parseBorrowedItems(b.barang_pinjam).length > 0 && (
+                    <div className="mt-3 rounded-2xl border border-indigo-200/80 bg-indigo-50/60 px-4 py-3 text-xs dark:border-indigo-500/30 dark:bg-indigo-500/10">
+                      <p className="flex items-center gap-1.5 font-bold text-indigo-900 dark:text-indigo-200">
+                        <Package className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                        Barang Pinjaman Resepsionis
+                      </p>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {parseBorrowedItems(b.barang_pinjam).map((it) => (
+                          <span
+                            key={it.id}
+                            className="rounded-lg bg-white px-2.5 py-0.5 text-[11px] font-bold text-indigo-800 ring-1 ring-indigo-200 dark:bg-navy-900 dark:text-indigo-200 dark:ring-indigo-500/40"
+                          >
+                            {it.nama}
+                          </span>
+                        ))}
+                      </div>
+                      <p className="mt-1.5 text-[11px] text-indigo-800/80 dark:text-indigo-300/80">
+                        Mohon kembalikan barang pinjaman ke meja resepsionis saat checkout.
+                      </p>
                     </div>
                   )}
 

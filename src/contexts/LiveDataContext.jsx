@@ -53,6 +53,7 @@ export function LiveDataProvider({ children }) {
     queryClient.invalidateQueries({ queryKey: ['admin-reports'] });
     queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     queryClient.invalidateQueries({ queryKey: ['admin-recurring'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-items'] });
   }, [queryClient]);
 
   const markConnected = useCallback(

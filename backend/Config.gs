@@ -22,6 +22,7 @@ var SHEET_NAMES = {
   LOGS: 'Logs',
   SETTINGS: 'Settings',
   RECURRING: 'RecurringSchedules',
+  ITEMS: 'Items',
 };
 
 var HEADERS = {
@@ -66,6 +67,8 @@ var HEADERS = {
     'catatan_ob',
     'ob_updated_by',
     'ob_updated_at',
+    'foto_ob',
+    'barang_pinjam',
   ],
   Users: ['id', 'nama', 'username', 'password_hash', 'role', 'status', 'avatar_url'],
   Sessions: ['token', 'user_id', 'expired_at'],
@@ -84,6 +87,16 @@ var HEADERS = {
     'status',
     'created_by',
     'created_at',
+  ],
+  Items: [
+    'id',
+    'nama',
+    'kategori',
+    'deskripsi',
+    'stok',
+    'status',
+    'created_at',
+    'updated_at',
   ],
 };
 
@@ -132,3 +145,12 @@ var UPLOAD_FOLDER_NAME = 'RuangHub_Uploads';
 var DRIVE_DOCUMENTATION_FOLDER_ID = '1XGHrH5Eh6ZIpfBTDJwMrps10NduSJaxz';
 var DRIVE_DOCUMENTATION_FOLDER_URL =
   'https://drive.google.com/drive/folders/1XGHrH5Eh6ZIpfBTDJwMrps10NduSJaxz?usp=drive_link';
+
+/**
+ * Folder Google Drive resmi untuk seluruh foto dokumentasi persiapan TKC.
+ * Link: https://drive.google.com/drive/folders/1McPiw7TGnDzXNiB9sRyPvOrvCYPX6any?usp=sharing
+ * Pastikan akun Google pemilik Web App memiliki akses EDITOR pada folder ini.
+ */
+var DRIVE_TKC_FOLDER_ID = '1McPiw7TGnDzXNiB9sRyPvOrvCYPX6any';
+var DRIVE_TKC_FOLDER_URL =
+  'https://drive.google.com/drive/folders/1McPiw7TGnDzXNiB9sRyPvOrvCYPX6any?usp=sharing';

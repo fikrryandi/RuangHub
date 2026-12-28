@@ -14,8 +14,11 @@ import {
   Eye,
   Ban,
   AlertTriangle,
+  Package,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { api } from '../../services/api';
+import { parseBorrowedItems } from '../../utils/items';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLiveData } from '../../hooks/useLiveData';
 import { useToast } from '../../contexts/ToastContext';
@@ -682,6 +685,49 @@ export function BookingsPage() {
                       {detailBooking.ob_updated_by ? ` (${detailBooking.ob_updated_by})` : ''}
                     </p>
                   )}
+                  {(detailBooking.foto_ob_list || []).length > 0 && (
+                    <div className="mt-2">
+                      <p className="mb-1 flex items-center gap-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                        <ImageIcon className="h-3.5 w-3.5" />
+                        Foto Dokumentasi TKC ({detailBooking.foto_ob_list.length})
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {detailBooking.foto_ob_list.map((url, idx) => (
+                          <a
+                            key={`admin-tkc-foto-${idx}`}
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block h-14 w-18 overflow-hidden rounded-lg border border-emerald-300 bg-white shadow-xs transition hover:scale-105"
+                          >
+                            <img
+                              src={url}
+                              alt={`Dokumentasi TKC ${idx + 1}`}
+                              className="h-full w-full object-cover"
+                            />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+              {parseBorrowedItems(detailBooking.barang_pinjam).length > 0 && (
+                <div className="col-span-2 rounded-xl border border-indigo-200/80 bg-indigo-50/70 p-3 dark:border-indigo-500/30 dark:bg-indigo-500/10">
+                  <dt className="flex items-center gap-1.5 font-bold text-indigo-800 dark:text-indigo-300">
+                    <Package className="h-3.5 w-3.5" />
+                    Barang Pinjaman Resepsionis
+                  </dt>
+                  <dd className="mt-1.5 flex flex-wrap gap-1.5">
+                    {parseBorrowedItems(detailBooking.barang_pinjam).map((it) => (
+                      <span
+                        key={it.id}
+                        className="rounded-lg bg-white px-2.5 py-0.5 text-[11px] font-bold text-indigo-800 ring-1 ring-indigo-200 dark:bg-navy-900 dark:text-indigo-200 dark:ring-indigo-500/40"
+                      >
+                        {it.nama}
+                      </span>
+                    ))}
+                  </dd>
                 </div>
               )}
               {detailBooking.catatan_admin && (

@@ -232,9 +232,52 @@ function handleCheckDriveAccess(body) {
   return Object.assign({ ok: true }, status);
 }
 
+function getTkcDriveFolder() {
+  if (!DRIVE_TKC_FOLDER_ID) {
+    throw new Error('DRIVE_TKC_FOLDER_ID belum dikonfigurasi di Config.gs.');
+  }
+  try {
+    var folder = DriveApp.getFolderById(DRIVE_TKC_FOLDER_ID);
+    if (folder.isTrashed()) {
+      throw new Error('Folder Google Drive dokumentasi TKC berada di Trash.');
+    }
+    return folder;
+  } catch (err) {
+    throw new Error(
+      'Gagal mengakses folder Google Drive dokumentasi TKC (' +
+        DRIVE_TKC_FOLDER_ID +
+        '). Pastikan akun pemilik Web App memiliki izin EDITOR pada folder dokumentasi TKC tersebut. Detail: ' +
+        err.message
+    );
+  }
+}
+
+function verifyTkcDriveFolderAccess() {
+  try {
+    var folder = getTkcDriveFolder();
+    return {
+      authorized: true,
+      folder_id: DRIVE_TKC_FOLDER_ID,
+      folder_name: folder.getName(),
+      folder_url: folder.getUrl() || DRIVE_TKC_FOLDER_URL,
+    };
+  } catch (err) {
+    return {
+      authorized: false,
+      folder_id: DRIVE_TKC_FOLDER_ID,
+      folder_url: DRIVE_TKC_FOLDER_URL,
+      folder_name: '',
+      error: err.message,
+    };
+  }
+}
+
 function handleUploadRoomImage(body) {
-  var category = String(body.category || 'room').toLowerCase(); // room | logo | avatar
-  var allowedRoles = category === 'avatar' ? ['admin', 'superadmin', 'tkc', 'ob'] : ['admin', 'superadmin'];
+  var category = String(body.category || 'room').toLowerCase(); // room | logo | avatar | tkc
+  var allowedRoles =
+    category === 'avatar' || category === 'tkc'
+      ? ['admin', 'superadmin', 'tkc', 'ob']
+      : ['admin', 'superadmin'];
   var user = requireAuth(body.token, allowedRoles);
   var base64Data = String(body.base64 || '');
   var mimeType = String(body.mime_type || 'image/jpeg');
@@ -254,18 +297,24 @@ function handleUploadRoomImage(body) {
     return { ok: false, error: 'Ukuran file gambar maksimal 4 MB.' };
   }
 
-  // Wajib terotorisasi dan mengarah ke folder Google Drive dokumentasi resmi
-  var folder = getDocumentationDriveFolder();
+  // Dokumentasi TKC masuk ke folder khusus TKC; lainnya masuk ke folder dokumentasi ruangan resmi
+  var isTkc = category === 'tkc';
+  var folder = isTkc ? getTkcDriveFolder() : getDocumentationDriveFolder();
+  var targetFolderId = isTkc ? DRIVE_TKC_FOLDER_ID : DRIVE_DOCUMENTATION_FOLDER_ID;
+  var targetFolderUrl = isTkc ? DRIVE_TKC_FOLDER_URL : DRIVE_DOCUMENTATION_FOLDER_URL;
 
+  var cleanRoom = roomName.replace(/[^a-zA-Z0-9\s-]/g, '').trim().replace(/\s+/g, '_') || 'Ruangan';
   var labelPrefix =
     category === 'logo'
       ? 'Logo_Web'
       : category === 'avatar'
       ? 'Profil_' + cleanKey(user.username)
-      : roomName.replace(/[^a-zA-Z0-9\s-]/g, '').trim().replace(/\s+/g, '_') || 'Ruangan';
+      : isTkc
+      ? 'TKC_' + cleanRoom
+      : cleanRoom;
   var safeFileName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_');
   var stamp = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyyMMdd_HHmmss');
-  var finalFileName = 'RuangHub_' + labelPrefix + '_' + stamp + '_' + safeFileName;
+  var finalFileName = (isTkc ? '' : 'RuangHub_') + labelPrefix + '_' + stamp + '_' + safeFileName;
 
   var blob = Utilities.newBlob(decoded, mimeType, finalFileName);
   var file = folder.createFile(blob);
@@ -284,12 +333,14 @@ function handleUploadRoomImage(body) {
       ? 'UPLOAD_WEB_LOGO'
       : category === 'avatar'
       ? 'UPLOAD_PROFILE_AVATAR'
+      : isTkc
+      ? 'UPLOAD_TKC_PHOTO'
       : 'UPLOAD_ROOM_IMAGE',
     finalFileName +
       ' -> Folder "' +
       folder.getName() +
       '" (' +
-      DRIVE_DOCUMENTATION_FOLDER_ID +
+      targetFolderId +
       ') | File ID: ' +
       file.getId()
   );
@@ -301,6 +352,6 @@ function handleUploadRoomImage(body) {
     file_id: file.getId(),
     file_name: finalFileName,
     folder_name: folder.getName(),
-    folder_url: folder.getUrl() || DRIVE_DOCUMENTATION_FOLDER_URL,
+    folder_url: folder.getUrl() || targetFolderUrl,
   };
 }

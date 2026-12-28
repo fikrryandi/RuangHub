@@ -29,7 +29,7 @@ import {
 export function RoomDetailPage() {
   const { id } = useParams();
   const { getSyncedNow } = useLiveData();
-  const { rooms, bookings, recurringSchedules, settings, isLoading } = usePublicLiveData();
+  const { rooms, bookings, items, recurringSchedules, settings, isLoading } = usePublicLiveData();
 
   const syncedNow = getSyncedNow();
   const todayStr = getWibParts(syncedNow).dateStr;
@@ -349,6 +349,7 @@ export function RoomDetailPage() {
         onClose={() => setModalOpen(false)}
         room={room}
         bookings={bookings}
+        items={items}
         recurringSchedules={recurringSchedules}
         settings={settings}
         initialDate={selectedDate}

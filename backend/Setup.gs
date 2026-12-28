@@ -99,8 +99,9 @@ function setupRuangHub() {
     Logger.log('  TKC         -> username: tkc        | password: TkcHub#2026');
   }
 
-  // 5. Seed 5 ruangan contoh jika sheet Rooms masih kosong
+  // 5. Seed 5 ruangan contoh & 5 barang resepsionis contoh jika masih kosong
   seedSampleRoomsIfEmpty();
+  seedSampleItemsIfEmpty();
 
   // 6. Inisialisasi data_version pada PropertiesService
   var props = PropertiesService.getScriptProperties();
@@ -108,29 +109,41 @@ function setupRuangHub() {
     props.setProperty('data_version', '1');
   }
 
-  // 7. Cek & picu otorisasi akses folder Google Drive dokumentasi ruangan
+  // 7. Cek & picu otorisasi akses folder Google Drive dokumentasi ruangan & TKC
   var driveStatus = verifyDriveFolderAccess();
+  var tkcDriveStatus = verifyTkcDriveFolderAccess();
   if (driveStatus.authorized) {
     Logger.log('Google Drive terhubung ke folder dokumentasi: ' + driveStatus.folder_name + ' (' + driveStatus.folder_id + ')');
   } else {
-    Logger.log('[PERINGATAN DRIVE] ' + driveStatus.error);
+    Logger.log('[PERINGATAN DRIVE RUANGAN] ' + driveStatus.error);
+  }
+  if (tkcDriveStatus.authorized) {
+    Logger.log('Google Drive TKC terhubung ke folder: ' + tkcDriveStatus.folder_name + ' (' + tkcDriveStatus.folder_id + ')');
+  } else {
+    Logger.log('[PERINGATAN DRIVE TKC] ' + tkcDriveStatus.error);
   }
 
   clearAllRuangHubCache();
   writeLog(
     'system',
     'SETUP_RUANGHUB',
-    'Inisialisasi 6 sheet, pengaturan awal, akun, 5 ruangan contoh selesai. Status Drive: ' +
-      (driveStatus.authorized ? 'OK (' + driveStatus.folder_name + ')' : driveStatus.error)
+    'Inisialisasi sheet, pengaturan awal, akun, ruangan, & barang resepsionis selesai. Drive Ruangan: ' +
+      (driveStatus.authorized ? 'OK' : 'ERROR') +
+      ' | Drive TKC: ' +
+      (tkcDriveStatus.authorized ? 'OK' : 'ERROR')
   );
   Logger.log('Setup RuangHub selesai 100%! Lanjutkan dengan Deploy > New deployment > Web app.');
 
   notifyUiIfAvailable(
     'Setup RuangHub Berhasil!',
-    'Seluruh 6 sheet, pengaturan awal, akun (superadmin / RuangHub#2026), dan 5 ruangan contoh berhasil dibuat.\n\nStatus Google Drive Dokumentasi: ' +
+    'Seluruh sheet (termasuk Items Barang Resepsionis), pengaturan awal, akun, dan data contoh berhasil disiapkan.\n\nStatus Google Drive Ruangan: ' +
       (driveStatus.authorized
         ? 'TERHUBUNG (' + driveStatus.folder_name + ')'
-        : 'PERLU IZIN EDITOR (' + driveStatus.error + ')')
+        : 'PERLU IZIN EDITOR (' + driveStatus.error + ')') +
+      '\nStatus Google Drive TKC: ' +
+      (tkcDriveStatus.authorized
+        ? 'TERHUBUNG (' + tkcDriveStatus.folder_name + ')'
+        : 'PERLU IZIN EDITOR (' + tkcDriveStatus.error + ')')
   );
 }
 
@@ -141,23 +154,27 @@ function setupRuangHub() {
  */
 function authorizeDriveAccess() {
   var status = verifyDriveFolderAccess();
+  var tkcStatus = verifyTkcDriveFolderAccess();
+  var lines = [];
   if (status.authorized) {
-    var msg =
-      'Otorisasi Google Drive BERHASIL!\n\n' +
-      'Folder Tujuan: ' +
-      status.folder_name +
-      '\nFolder ID: ' +
-      status.folder_id +
-      '\nLink: ' +
-      status.folder_url +
-      '\n\nSemua dokumentasi ruangan yang diunggah dari RuangHub akan otomatis tersimpan ke folder ini.';
-    Logger.log(msg);
-    notifyUiIfAvailable('Google Drive Terotorisasi', msg);
+    lines.push('1. Folder Dokumentasi Ruangan: OK (' + status.folder_name + ') — ' + status.folder_url);
   } else {
-    Logger.log('[ERROR DRIVE] ' + status.error);
-    notifyUiIfAvailable('Otorisasi Google Drive Gagal', status.error);
+    lines.push('1. Folder Dokumentasi Ruangan: GAGAL — ' + status.error);
   }
-  return status;
+  if (tkcStatus.authorized) {
+    lines.push('2. Folder Dokumentasi TKC: OK (' + tkcStatus.folder_name + ') — ' + tkcStatus.folder_url);
+  } else {
+    lines.push('2. Folder Dokumentasi TKC: GAGAL — ' + tkcStatus.error);
+  }
+  var msg = lines.join('\n\n');
+  Logger.log(msg);
+  notifyUiIfAvailable(
+    status.authorized && tkcStatus.authorized
+      ? 'Google Drive Terotorisasi (Ruangan & TKC)'
+      : 'Periksa Izin Google Drive',
+    msg
+  );
+  return { room_drive: status, tkc_drive: tkcStatus };
 }
 
 /**
@@ -182,8 +199,8 @@ function applySheetColumnFormats(sheet, sheetName) {
   var maxRows = Math.max(sheet.getMaxRows(), 500);
 
   if (sheetName === SHEET_NAMES.BOOKINGS) {
-    // Kolom teks penting: kode_booking (2), pin_checkout (3), no_hp (9), tanggal (10), jam_mulai (11), jam_selesai (12), jam_blokir_sampai (13)
-    var textCols = [1, 2, 3, 4, 9, 10, 11, 12, 13, 15, 16, 17, 21, 22];
+    // Kolom teks penting: kode_booking (2), pin_checkout (3), no_hp (9), tanggal (10), jam_mulai (11), jam_selesai (12), jam_blokir_sampai (13), foto_ob (28), barang_pinjam (29)
+    var textCols = [1, 2, 3, 4, 9, 10, 11, 12, 13, 15, 16, 17, 21, 22, 24, 27, 28, 29];
     textCols.forEach(function (colIdx) {
       sheet.getRange(2, colIdx, maxRows - 1, 1).setNumberFormat('@');
     });
@@ -215,6 +232,8 @@ function applySheetColumnFormats(sheet, sheetName) {
     sheet.getRange(2, 1, maxRows - 1, 2).setNumberFormat('@');
   } else if (sheetName === SHEET_NAMES.RECURRING) {
     applyRecurringSheetFormats(sheet);
+  } else if (sheetName === SHEET_NAMES.ITEMS) {
+    applyItemsSheetFormats(sheet);
   }
 }
 
@@ -351,6 +370,8 @@ function seedSampleBookings() {
       '',
       '',
       '',
+      '',
+      '[]',
     ],
     [
       'BK-DEMO002',
@@ -380,6 +401,8 @@ function seedSampleBookings() {
       '',
       '',
       '',
+      '',
+      '[]',
     ],
   ];
 
@@ -428,7 +451,7 @@ function diagnoseRuangHub() {
   var driveCheck = verifyDriveFolderAccess();
   if (driveCheck.authorized) {
     report.push(
-      '[OK] Google Drive Dokumentasi terhubung: "' +
+      '[OK] Google Drive Dokumentasi Ruangan terhubung: "' +
         driveCheck.folder_name +
         '" (' +
         driveCheck.folder_id +
@@ -436,7 +459,21 @@ function diagnoseRuangHub() {
     );
   } else {
     allOk = false;
-    report.push('[ERROR] Google Drive Dokumentasi: ' + driveCheck.error);
+    report.push('[ERROR] Google Drive Dokumentasi Ruangan: ' + driveCheck.error);
+  }
+
+  var tkcDriveCheck = verifyTkcDriveFolderAccess();
+  if (tkcDriveCheck.authorized) {
+    report.push(
+      '[OK] Google Drive Dokumentasi TKC terhubung: "' +
+        tkcDriveCheck.folder_name +
+        '" (' +
+        tkcDriveCheck.folder_id +
+        ')'
+    );
+  } else {
+    allOk = false;
+    report.push('[ERROR] Google Drive Dokumentasi TKC: ' + tkcDriveCheck.error);
   }
 
   report.push('Data Version saat ini: ' + getDataVersion());
