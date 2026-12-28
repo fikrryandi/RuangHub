@@ -12,6 +12,7 @@ import {
   Package,
   Send,
   ShieldCheck,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
@@ -72,6 +73,7 @@ export function BookingFormModal({
     jam_mulai: initialStart || '09:00',
     jam_selesai: initialEnd || '11:00',
     jumlah_orang: 5,
+    tambahan_orang: '',
     no_hp: '',
     setuju_aturan: false,
     bersedia_checkout: false,
@@ -101,6 +103,7 @@ export function BookingFormModal({
       jam_mulai: defStart,
       jam_selesai: timeToMinutes(defEnd) > timeToMinutes(defStart) ? defEnd : minutesToTime(Math.min(closeMin, timeToMinutes(defStart) + 60)),
       jumlah_orang: Math.min(prev.jumlah_orang || 5, room.kapasitas || 10),
+      tambahan_orang: '',
     }));
   }, [open, room?.id, initialDate, initialStart, initialEnd]);
 
@@ -262,7 +265,14 @@ export function BookingFormModal({
       return `Durasi melebihi batas maksimal ${maxDurasiJam} jam per booking.`;
     }
     if (Number(form.jumlah_orang) < 1 || Number(form.jumlah_orang) > Number(room.kapasitas)) {
-      return `Jumlah orang harus antara 1 hingga ${room.kapasitas} orang.`;
+      return `Jumlah orang standar harus antara 1 hingga ${room.kapasitas} orang. Jika butuh lebih, isi kolom "Tambahan Orang".`;
+    }
+    const extraNum =
+      form.tambahan_orang === '' || form.tambahan_orang === null
+        ? 0
+        : Number(form.tambahan_orang);
+    if (Number.isNaN(extraNum) || extraNum < 0 || extraNum > 200) {
+      return 'Tambahan orang harus berupa angka 0 hingga 200 (kosongkan atau isi 0 jika tidak ada penambahan).';
     }
     if (liveConflict.conflict) {
       return liveConflict.reason;
@@ -319,6 +329,7 @@ export function BookingFormModal({
         jam_mulai: form.jam_mulai,
         jam_selesai: form.jam_selesai,
         jumlah_orang: Number(form.jumlah_orang),
+        tambahan_orang: Math.max(0, Math.floor(Number(form.tambahan_orang || 0))),
       });
       notifyLocalMutation(res.data_version);
       setSuccessResult(res);
@@ -405,9 +416,13 @@ export function BookingFormModal({
                 <dd className="font-bold text-navy-950 dark:text-white">{form.asal_instansi}</dd>
               </div>
               <div>
-                <dt className="text-xs text-slate-500 dark:text-slate-400">Keperluan</dt>
+                <dt className="text-xs text-slate-500 dark:text-slate-400">Keperluan &amp; Peserta</dt>
                 <dd className="font-bold text-navy-950 dark:text-white">
-                  {form.keperluan} ({form.jumlah_orang} orang)
+                  {form.keperluan} (
+                  {Number(form.tambahan_orang || 0) > 0
+                    ? `${Number(form.jumlah_orang) + Number(form.tambahan_orang)} orang: ${form.jumlah_orang} standar + ${Number(form.tambahan_orang)} tambahan`
+                    : `${form.jumlah_orang} orang`}
+                  )
                 </dd>
               </div>
               {form.no_hp && (
@@ -566,8 +581,8 @@ export function BookingFormModal({
             </div>
           </div>
 
-          {/* Keperluan & Jumlah Orang */}
-          <div className="grid gap-3.5 sm:grid-cols-3">
+          {/* Keperluan & Kontak */}
+          <div className="grid gap-3.5 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
                 Keperluan <span className="text-rose-500">*</span>
@@ -584,7 +599,26 @@ export function BookingFormModal({
 
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-                Jumlah Orang <span className="text-rose-500">*</span>
+                No. HP / WhatsApp <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="tel"
+                required
+                minLength={8}
+                maxLength={20}
+                value={form.no_hp}
+                onChange={(e) => updateField('no_hp', e.target.value)}
+                placeholder="08xxxxxxxxxx"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+              />
+            </div>
+          </div>
+
+          {/* Jumlah Orang Standar & Tambahan Orang (Opsional) */}
+          <div className="grid gap-3.5 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                Jumlah Orang (Standar maks. {room.kapasitas}) <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
                 <Users className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -602,18 +636,31 @@ export function BookingFormModal({
 
             <div>
               <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-                No. HP / WhatsApp <span className="text-rose-500">*</span>
+                Tambahan Orang{' '}
+                <span className="font-normal text-slate-400 dark:text-slate-400">(opsional)</span>
               </label>
-              <input
-                type="tel"
-                required
-                minLength={8}
-                maxLength={20}
-                value={form.no_hp}
-                onChange={(e) => updateField('no_hp', e.target.value)}
-                placeholder="08xxxxxxxxxx"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
-              />
+              <div className="relative">
+                <UserPlus className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-600 dark:text-emerald-400" />
+                <input
+                  type="number"
+                  min={0}
+                  max={200}
+                  value={form.tambahan_orang}
+                  onChange={(e) => updateField('tambahan_orang', e.target.value)}
+                  placeholder="0 (kosongkan jika tidak ada)"
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+                />
+              </div>
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                {Number(form.tambahan_orang || 0) > 0 ? (
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                    Total peserta: {Number(form.jumlah_orang || 0) + Number(form.tambahan_orang || 0)}{' '}
+                    orang ({form.jumlah_orang || 0} standar + {Number(form.tambahan_orang)} tambahan)
+                  </span>
+                ) : (
+                  'Isi jika butuh tambahan kursi/kapasitas di luar standar ruangan.'
+                )}
+              </p>
             </div>
           </div>
 

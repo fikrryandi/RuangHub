@@ -524,9 +524,18 @@ export function ObTasksPage() {
                       <p className="mt-0.5 text-sm font-bold text-navy-950 dark:text-white">
                         {task.keperluan}
                       </p>
-                      <p className="mt-0.5 inline-flex items-center gap-1 font-semibold text-slate-600 dark:text-slate-300">
-                        <Users className="h-3.5 w-3.5 text-slate-400" />
-                        {task.jumlah_orang} orang
+                      <p className="mt-0.5 flex flex-wrap items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
+                        <span className="inline-flex items-center gap-1">
+                          <Users className="h-3.5 w-3.5 text-slate-400" />
+                          {Number(task.tambahan_orang || 0) > 0
+                            ? `${Number(task.jumlah_orang) + Number(task.tambahan_orang)} orang (${task.jumlah_orang} standar)`
+                            : `${task.jumlah_orang} orang`}
+                        </span>
+                        {Number(task.tambahan_orang || 0) > 0 && (
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                            +{Number(task.tambahan_orang)} tambahan kursi/org
+                          </span>
+                        )}
                       </p>
                       {task.keterangan && (
                         <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-500 dark:text-slate-400">

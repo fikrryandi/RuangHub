@@ -53,6 +53,7 @@ export function ManualBookingPage() {
     jam_mulai: '09:00',
     jam_selesai: '11:00',
     jumlah_orang: 10,
+    tambahan_orang: '',
     status: 'approved',
     catatan_admin: '',
     override: false,
@@ -131,6 +132,7 @@ export function ManualBookingPage() {
         ...form,
         room_id: effectiveRoomId,
         jumlah_orang: Number(form.jumlah_orang),
+        tambahan_orang: Math.max(0, Math.floor(Number(form.tambahan_orang || 0))),
         override: isSuperAdmin && form.override,
       });
       notifyLocalMutation(res.data_version);
@@ -150,7 +152,7 @@ export function ManualBookingPage() {
           result={result}
           onClose={() => {
             setResult(null);
-            setForm((p) => ({ ...p, nama_pemesan: '', asal_instansi: '', keterangan: '', pesan_ob: '', barang_pinjam: [], no_hp: '', catatan_admin: '', override: false }));
+            setForm((p) => ({ ...p, nama_pemesan: '', asal_instansi: '', keterangan: '', pesan_ob: '', barang_pinjam: [], tambahan_orang: '', no_hp: '', catatan_admin: '', override: false }));
           }}
         />
       </div>
@@ -249,7 +251,7 @@ export function ManualBookingPage() {
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
               Keperluan *
@@ -259,20 +261,35 @@ export function ManualBookingPage() {
               required
               value={form.keperluan}
               onChange={(e) => setForm({ ...form, keperluan: e.target.value })}
-              placeholder="Contoh: Rapat Koordinasi, Training, Audit..."
+              placeholder="Contoh: Rapat Koordinasi, Training..."
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-navy-700 dark:bg-navy-950 dark:text-white"
             />
           </div>
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
-              Jumlah Orang *
+              Jumlah Orang (Standar) *
             </label>
             <input
               type="number"
               min={1}
+              max={form.override ? undefined : selectedRoom?.kapasitas || undefined}
               required
               value={form.jumlah_orang}
               onChange={(e) => setForm({ ...form, jumlah_orang: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              Tambahan Orang <span className="font-normal text-slate-400">(opsional)</span>
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={200}
+              value={form.tambahan_orang}
+              onChange={(e) => setForm({ ...form, tambahan_orang: e.target.value })}
+              placeholder="0"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
             />
           </div>

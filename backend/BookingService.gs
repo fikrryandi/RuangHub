@@ -139,6 +139,11 @@ function handleCreateBooking(body, isAdminManual) {
   var jamMulai = normalizeTimeStr(body.jam_mulai);
   var jamSelesai = normalizeTimeStr(body.jam_selesai);
   var jumlahOrang = Number(body.jumlah_orang || 1);
+  var rawTambahan =
+    body.tambahan_orang === undefined || body.tambahan_orang === null || body.tambahan_orang === ''
+      ? 0
+      : Number(body.tambahan_orang);
+  var tambahanOrang = isNaN(rawTambahan) ? -1 : Math.floor(rawTambahan);
   var overrideFlag = Boolean(body.override) && actorUser && actorUser.role === 'superadmin';
   var catatanAdmin = isAdminManual ? sanitizeText(body.catatan_admin || '', 300) : '';
 
@@ -215,15 +220,21 @@ function handleCreateBooking(body, isAdminManual) {
     if (isNaN(jumlahOrang) || jumlahOrang < 1) {
       return { ok: false, error: 'Jumlah orang minimal 1 orang.' };
     }
+    if (tambahanOrang < 0 || tambahanOrang > 200) {
+      return {
+        ok: false,
+        error: 'Tambahan orang harus berupa angka 0 hingga 200 (kosongkan atau isi 0 jika tidak ada penambahan).',
+      };
+    }
     if (jumlahOrang > Number(room.kapasitas) && !overrideFlag) {
       return {
         ok: false,
         error:
-          'Jumlah orang (' +
+          'Jumlah orang standar (' +
           jumlahOrang +
-          ') melebihi kapasitas maksimal ruangan (' +
+          ') melebihi kapasitas standar ruangan (' +
           room.kapasitas +
-          ' orang).',
+          ' orang). Gunakan kolom "Tambahan Orang" untuk penambahan kapasitas.',
       };
     }
 
@@ -379,6 +390,7 @@ function handleCreateBooking(body, isAdminManual) {
       '',
       '',
       JSON.stringify(resolvedItems),
+      tambahanOrang,
     ];
 
     var sheet = getSheet(SHEET_NAMES.BOOKINGS);
@@ -395,6 +407,10 @@ function handleCreateBooking(body, isAdminManual) {
       ? 'CREATE_MANUAL_BOOKING'
       : 'CREATE_BOOKING';
     var actorLabel = actorUser ? actorUser.username : 'public:' + namaPemesan;
+    var extraPeopleSummary =
+      tambahanOrang > 0
+        ? ' | Peserta: ' + jumlahOrang + ' + ' + tambahanOrang + ' tambahan (' + (jumlahOrang + tambahanOrang) + ' org)'
+        : '';
     var itemsSummary = resolvedItems.length
       ? ' | Barang: ' +
         resolvedItems
@@ -418,6 +434,7 @@ function handleCreateBooking(body, isAdminManual) {
         ' (blokir s/d ' +
         jamBlokirSampai +
         ')' +
+        extraPeopleSummary +
         itemsSummary +
         (overrideFlag ? ' | OVERRIDE: ' + catatanAdmin : '')
     );
@@ -449,6 +466,8 @@ function handleCreateBooking(body, isAdminManual) {
         jam_selesai: jamSelesai,
         jam_blokir_sampai: jamBlokirSampai,
         jumlah_orang: jumlahOrang,
+        tambahan_orang: tambahanOrang,
+        total_orang: jumlahOrang + tambahanOrang,
         status: initialStatus,
         toleransi_menit: toleransiMin,
         created_at: nowIso,
@@ -1420,6 +1439,8 @@ function sanitizePublicBooking(b) {
     jam_selesai: b.jam_selesai,
     jam_blokir_sampai: b.jam_blokir_sampai,
     jumlah_orang: Number(b.jumlah_orang),
+    tambahan_orang: Math.max(0, Number(b.tambahan_orang || 0)),
+    total_orang: Number(b.jumlah_orang || 0) + Math.max(0, Number(b.tambahan_orang || 0)),
     status: b.status,
     checkin_at: b.checkin_at,
     checkout_at: b.checkout_at,
@@ -1488,6 +1509,8 @@ function enrichAdminBooking(b, roomsMap, settings, now, allBookings) {
   var room = roomsMap[b.room_id];
   copy.room_name = room ? room.nama : b.room_id;
   copy.jumlah_orang = Number(b.jumlah_orang);
+  copy.tambahan_orang = Math.max(0, Number(b.tambahan_orang || 0));
+  copy.total_orang = copy.jumlah_orang + copy.tambahan_orang;
   copy.pesan_ob = b.pesan_ob || '';
   copy.status_ob = b.status_ob || 'belum';
   copy.catatan_ob = b.catatan_ob || '';

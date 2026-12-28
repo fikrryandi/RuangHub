@@ -69,6 +69,7 @@ var HEADERS = {
     'ob_updated_at',
     'foto_ob',
     'barang_pinjam',
+    'tambahan_orang',
   ],
   Users: ['id', 'nama', 'username', 'password_hash', 'role', 'status', 'avatar_url'],
   Sessions: ['token', 'user_id', 'expired_at'],

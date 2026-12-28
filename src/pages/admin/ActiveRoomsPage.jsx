@@ -170,7 +170,10 @@ export function ActiveRoomsPage() {
                     <dt className="text-slate-400">Peserta &amp; Kontak</dt>
                     <dd className="flex flex-wrap items-center gap-2 font-semibold text-slate-700 dark:text-slate-200">
                       <span className="inline-flex items-center gap-1">
-                        <Users className="h-3.5 w-3.5" /> {b.jumlah_orang} org
+                        <Users className="h-3.5 w-3.5" />{' '}
+                        {Number(b.tambahan_orang || 0) > 0
+                          ? `${Number(b.jumlah_orang) + Number(b.tambahan_orang)} org (+${b.tambahan_orang} tambahan)`
+                          : `${b.jumlah_orang} org`}
                       </span>
                       {b.no_hp && (
                         <a

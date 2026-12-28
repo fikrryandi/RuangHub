@@ -433,7 +433,9 @@ export function BookingsPage() {
                     <td className="px-4 py-3.5">
                       <p className="font-semibold text-slate-800 dark:text-slate-200">{b.keperluan}</p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {b.jumlah_orang} org
+                        {Number(b.tambahan_orang || 0) > 0
+                          ? `${Number(b.jumlah_orang) + Number(b.tambahan_orang)} org (${b.jumlah_orang} + ${b.tambahan_orang} tambahan)`
+                          : `${b.jumlah_orang} org`}
                       </p>
                     </td>
                     <td className="px-4 py-3.5 font-bold text-navy-900 dark:text-slate-100">
@@ -613,9 +615,13 @@ export function BookingsPage() {
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-400">Keperluan</dt>
+                <dt className="text-slate-400">Keperluan &amp; Peserta</dt>
                 <dd className="font-bold text-slate-900 dark:text-white">
-                  {detailBooking.keperluan} ({detailBooking.jumlah_orang} org)
+                  {detailBooking.keperluan} (
+                  {Number(detailBooking.tambahan_orang || 0) > 0
+                    ? `${Number(detailBooking.jumlah_orang) + Number(detailBooking.tambahan_orang)} org: ${detailBooking.jumlah_orang} standar + ${detailBooking.tambahan_orang} tambahan`
+                    : `${detailBooking.jumlah_orang} org`}
+                  )
                 </dd>
               </div>
               <div>

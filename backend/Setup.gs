@@ -372,6 +372,7 @@ function seedSampleBookings() {
       '',
       '',
       '[]',
+      0,
     ],
     [
       'BK-DEMO002',
@@ -403,6 +404,7 @@ function seedSampleBookings() {
       '',
       '',
       '[]',
+      0,
     ],
   ];
 
