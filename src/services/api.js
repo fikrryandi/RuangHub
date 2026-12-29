@@ -346,4 +346,5 @@ export const api = {
     requestGet('getAdminPresence', chatId ? { chat_id: chatId } : {}, 12000),
   closeChatSession: (payload, asAdmin = false) =>
     requestPost('closeChatSession', payload, asAdmin),
+  deleteChatSession: (chat_id) => requestPost('deleteChatSession', { chat_id }, true),
 };

@@ -995,6 +995,84 @@ function closeChatSession(body) {
 }
 
 // ============================================================================
+// 7B. deleteChatSession() — Hapus permanen sesi & seluruh pesannya di Spreadsheet
+// ============================================================================
+
+function deleteChatSession(body) {
+  var actor = resolveChatActor(body, true);
+  var chatId = String(body.chat_id || '').trim();
+  if (!chatId) {
+    return { ok: false, error: 'Chat_ID wajib diisi.' };
+  }
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    return { ok: false, error: 'Server sibuk memproses penghapusan. Coba sesaat lagi.' };
+  }
+
+  try {
+    var sheets = ensureChatSheets();
+    var sessSheet = sheets[SHEET_NAMES.CHAT_SESSIONS];
+    var msgSheet = sheets[SHEET_NAMES.CHAT_MESSAGES];
+
+    var found = findChatSessionRowById(sessSheet, chatId);
+    if (!found) {
+      return { ok: false, error: 'Percakapan tidak ditemukan atau sudah dihapus.' };
+    }
+    var sessNama = unescapeSheetFormula(found.session.Nama || '');
+    var sessDept = unescapeSheetFormula(found.session.Departemen || '');
+
+    // 1. Hapus seluruh baris pesan milik Chat_ID ini di CHAT_MESSAGES (dari bawah ke atas agar indeks aman)
+    var deletedMessagesCount = 0;
+    var msgLastRow = msgSheet.getLastRow();
+    if (msgLastRow > 1) {
+      var chatIdColValues = msgSheet.getRange(2, 2, msgLastRow - 1, 1).getValues();
+      for (var i = chatIdColValues.length - 1; i >= 0; i--) {
+        if (String(chatIdColValues[i][0]) === chatId) {
+          msgSheet.deleteRow(i + 2);
+          deletedMessagesCount++;
+        }
+      }
+    }
+
+    // 2. Hapus baris sesi dari CHAT_SESSIONS
+    sessSheet.deleteRow(found.rowIndex);
+
+    // 3. Bersihkan cache chat & naikkan chat_version
+    var oldVer = getChatVersion();
+    var newVer = bumpChatVersion();
+    CacheService.getScriptCache().removeAll([
+      'chat_sessions_v_' + oldVer,
+      'chat_messages_v_' + oldVer,
+      'chat_sessions_v_' + newVer,
+      'chat_messages_v_' + newVer,
+    ]);
+
+    writeLog(
+      actor.admin.username,
+      'CHAT_DELETE_SESSION',
+      chatId +
+        ' (' +
+        sessNama +
+        ' - ' +
+        sessDept +
+        ') dihapus permanen beserta ' +
+        deletedMessagesCount +
+        ' pesan.'
+    );
+
+    return {
+      ok: true,
+      chat_id: chatId,
+      deleted_messages_count: deletedMessagesCount,
+      chat_version: newVer,
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// ============================================================================
 // 8 & 9. updateAdminPresence() & getAdminPresence() — Multi-Admin Online & Typing
 // ============================================================================
 

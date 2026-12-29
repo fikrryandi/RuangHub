@@ -177,6 +177,8 @@ function doPost(e) {
         return jsonResponse(getAdminPresence(body));
       case 'closeChatSession':
         return jsonResponse(closeChatSession(body));
+      case 'deleteChatSession':
+        return jsonResponse(deleteChatSession(body));
 
       default:
         return jsonResponse({ ok: false, error: 'Aksi POST tidak dikenali: ' + action });

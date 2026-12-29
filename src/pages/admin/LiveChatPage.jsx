@@ -13,6 +13,7 @@ import {
   Search,
   Send,
   ShieldCheck,
+  Trash2,
   UserCheck,
   Users,
   Volume2,
@@ -113,6 +114,8 @@ export function LiveChatPage() {
   const [sending, setSending] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   // State kehadiran multi-admin & notifikasi suara
   const [isOnline, setIsOnline] = useState(() => {
@@ -402,7 +405,7 @@ export function LiveChatPage() {
 
   // Tekan Escape untuk menutup tampilan percakapan yang sedang dibuka
   useEffect(() => {
-    if (!selectedChatId || closeConfirmOpen) return undefined;
+    if (!selectedChatId || closeConfirmOpen || deleteTarget) return undefined;
     const handleEsc = (e) => {
       if (e.key === 'Escape') {
         closeChatView();
@@ -410,7 +413,7 @@ export function LiveChatPage() {
     };
     document.addEventListener('keydown', handleEsc);
     return () => document.removeEventListener('keydown', handleEsc);
-  }, [selectedChatId, closeConfirmOpen, closeChatView]);
+  }, [selectedChatId, closeConfirmOpen, deleteTarget, closeChatView]);
 
   // Buka otomatis percakapan bila admin mengklik notifikasi (?chat=CHAT_ID)
   useEffect(() => {
@@ -594,6 +597,29 @@ export function LiveChatPage() {
     }
   };
 
+  // Hapus permanen percakapan beserta seluruh pesannya di Google Sheets
+  const handleDeleteChat = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      const res = await api.deleteChatSession(deleteTarget.chat_id);
+      const removedId = deleteTarget.chat_id;
+      setSessions((prev) => prev.filter((s) => s.chat_id !== removedId));
+      if (selectedChatId === removedId) {
+        closeChatView();
+      }
+      setDeleteTarget(null);
+      toast.success(
+        `Percakapan ${deleteTarget.nama} beserta ${res.deleted_messages_count || 0} pesan telah dihapus permanen dari sistem & Spreadsheet.`
+      );
+      fetchSessions(true);
+    } catch (err) {
+      toast.error(err.message || 'Gagal menghapus percakapan.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   // Filter daftar percakapan di sisi klien agar pencarian & filter instan
   const filteredSessions = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -741,7 +767,7 @@ export function LiveChatPage() {
       <div className="grid h-[min(74vh,680px)] overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-soft dark:border-navy-800 dark:bg-navy-900 lg:grid-cols-12">
         {/* PANEL KIRI: Daftar Percakapan */}
         <div
-          className={`flex h-full flex-col border-r border-slate-200/80 dark:border-navy-800 lg:col-span-4 ${
+          className={`flex h-full min-h-0 flex-col border-r border-slate-200/80 dark:border-navy-800 lg:col-span-4 ${
             selectedChatId ? 'hidden lg:flex' : 'flex'
           }`}
         >
@@ -804,11 +830,18 @@ export function LiveChatPage() {
                 const isSelected = s.chat_id === selectedChatId;
                 const stStyle = CHAT_STATUS_STYLE[s.status] || CHAT_STATUS_STYLE.baru;
                 return (
-                  <button
+                  <div
                     key={s.chat_id}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => openConversation(s.chat_id)}
-                    className={`w-full px-4 py-3.5 text-left transition ${
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openConversation(s.chat_id);
+                      }
+                    }}
+                    className={`group w-full cursor-pointer px-4 py-3.5 text-left transition ${
                       isSelected
                         ? 'bg-emerald-50/90 dark:bg-emerald-500/15'
                         : s.unread_count > 0
@@ -842,19 +875,33 @@ export function LiveChatPage() {
                       {s.last_message || 'Belum ada pesan'}
                     </p>
 
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5">
-                      <span
-                        className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${stStyle.badgeClass}`}
-                      >
-                        {stStyle.label}
-                      </span>
-                      {s.assigned_admin && (
-                        <span className="truncate text-[10px] font-semibold text-slate-400">
-                          Admin: {s.assigned_admin}
+                    <div className="mt-2 flex items-center justify-between gap-1.5">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <span
+                          className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${stStyle.badgeClass}`}
+                        >
+                          {stStyle.label}
                         </span>
-                      )}
+                        {s.assigned_admin && (
+                          <span className="truncate text-[10px] font-semibold text-slate-400">
+                            Admin: {s.assigned_admin}
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        title={`Hapus permanen chat ${s.nama}`}
+                        aria-label={`Hapus permanen chat ${s.nama}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteTarget(s);
+                        }}
+                        className="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15 dark:hover:text-rose-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
-                  </button>
+                  </div>
                 );
               })
             )}
@@ -863,7 +910,7 @@ export function LiveChatPage() {
 
         {/* PANEL KANAN: Detail & Balas Percakapan Realtime */}
         <div
-          className={`flex h-full flex-col lg:col-span-8 ${
+          className={`flex h-full min-h-0 flex-col lg:col-span-8 ${
             selectedChatId ? 'flex' : 'hidden lg:flex'
           }`}
         >
@@ -946,6 +993,17 @@ export function LiveChatPage() {
                       </button>
                     </>
                   )}
+                  <button
+                    type="button"
+                    disabled={actionBusy || deleting}
+                    onClick={() => setDeleteTarget(activeSession)}
+                    title="Hapus permanen chat & data di Spreadsheet"
+                    aria-label="Hapus permanen chat"
+                    className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50/70 px-2.5 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-100 disabled:opacity-50 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/20"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Hapus</span>
+                  </button>
                   <button
                     type="button"
                     onClick={closeChatView}
@@ -1121,6 +1179,18 @@ export function LiveChatPage() {
         title="Tutup Percakapan Live Chat?"
         description={`Tandai percakapan bersama ${activeSession?.nama} (${activeSession?.departemen}) sebagai Selesai? Pegawai tidak dapat mengirim pesan lagi di sesi ini dan perlu memulai sesi baru bila butuh bantuan lagi.`}
         confirmLabel="Ya, Tutup Percakapan"
+      />
+
+      {/* Konfirmasi Hapus Permanen Chat (Dashboard + Google Sheets) */}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteChat}
+        loading={deleting}
+        variant="danger"
+        title="Hapus Permanen Percakapan?"
+        description={`Percakapan bersama ${deleteTarget?.nama} (${deleteTarget?.departemen}) beserta seluruh riwayat pesannya akan dihapus permanen dari dashboard dan Google Sheets (CHAT_SESSIONS & CHAT_MESSAGES). Tindakan ini tidak dapat dibatalkan.`}
+        confirmLabel="Ya, Hapus Permanen"
       />
     </div>
   );
