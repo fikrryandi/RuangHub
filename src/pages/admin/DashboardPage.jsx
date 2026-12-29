@@ -370,68 +370,6 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Banner Sambutan Berwarna Premium + Pintasan Cepat */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-navy-950 via-[#153159] to-emerald-900 p-6 text-white shadow-elevated sm:p-7">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-emerald-400/25 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-16 right-40 h-44 w-44 rounded-full bg-gold-400/20 blur-3xl"
-        />
-        <div className="relative flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-bold text-emerald-200">
-                <Sparkles className="h-3.5 w-3.5 text-gold-300" />
-                {settings.nama_instansi || 'Booking Room'} • Pusat Kendali Operasional Live
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-slate-100">
-                <Activity className="h-3.5 w-3.5 text-emerald-300" />
-                Okupansi: {occupancyPct}%
-              </span>
-            </div>
-            <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-              Halo, {user?.nama || 'Administrator'}
-            </h2>
-            <p className="mt-1 text-xs text-slate-200/90 sm:text-sm">
-              Pantau grafik pemakaian, status seluruh ruangan, persiapan TKC, Live Chat resepsionis,
-              hingga peminjaman barang dalam satu tampilan realtime.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Link
-              to="/admin/buat-booking"
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-4 py-2.5 text-xs font-extrabold text-navy-950 shadow-lg shadow-emerald-500/25 transition hover:brightness-105"
-            >
-              <CalendarPlus className="h-4 w-4" />
-              Buat Booking Manual
-            </Link>
-            <Link
-              to="/admin/live-chat"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2.5 text-xs font-bold text-white backdrop-blur-md transition hover:bg-white/20"
-            >
-              <MessageCircle className="h-4 w-4 text-emerald-300" />
-              Live Chat
-              {chatSummary.belum_dibaca > 0 && (
-                <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
-                  {chatSummary.belum_dibaca}
-                </span>
-              )}
-            </Link>
-            <Link
-              to="/admin/laporan"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2.5 text-xs font-bold text-white backdrop-blur-md transition hover:bg-white/20"
-            >
-              <BarChart3 className="h-4 w-4 text-gold-300" />
-              Laporan Lengkap
-            </Link>
-          </div>
-        </div>
-      </div>
-
       {/* Peringatan Kritis: Booking Berikutnya Terancam Karena Belum Checkout */}
       {nextWarnings.length > 0 && (
         <div className="space-y-2">
