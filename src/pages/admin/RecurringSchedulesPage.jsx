@@ -7,6 +7,7 @@ import {
   Power,
   Trash2,
   Clock,
+  Coffee,
   Building2,
   User,
   Loader2,
@@ -42,6 +43,7 @@ const EMPTY_FORM = {
   judul_kegiatan: '',
   asal_instansi: '',
   penanggung_jawab: '',
+  pesan_ob: '',
   status: 'aktif',
 };
 
@@ -96,6 +98,7 @@ export function RecurringSchedulesPage() {
       judul_kegiatan: item.judul_kegiatan || '',
       asal_instansi: item.asal_instansi || '',
       penanggung_jawab: item.penanggung_jawab || '',
+      pesan_ob: item.pesan_ob || '',
       status: item.status || 'aktif',
     });
     setModalOpen(true);
@@ -312,6 +315,16 @@ export function RecurringSchedulesPage() {
                   <span>• {item.asal_instansi || 'Internal'}</span>
                 </div>
 
+                {item.pesan_ob && (
+                  <div className="mt-3 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+                    <p className="flex items-center gap-1 font-extrabold text-amber-800 dark:text-amber-300">
+                      <Coffee className="h-3 w-3" />
+                      Pesan untuk TKC:
+                    </p>
+                    <p className="mt-0.5 line-clamp-2 whitespace-pre-line">{item.pesan_ob}</p>
+                  </div>
+                )}
+
                 <div className="mt-auto flex items-center gap-2 border-t border-slate-100 pt-3.5 mt-4 dark:border-navy-800">
                   <button
                     type="button"
@@ -461,6 +474,27 @@ export function RecurringSchedulesPage() {
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
               />
             </div>
+          </div>
+
+          <div className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-3.5 dark:border-amber-500/25 dark:bg-amber-500/10">
+            <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-200">
+              <Coffee className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              Pesan untuk TKC / Kebutuhan Ruangan{' '}
+              <span className="font-normal text-amber-700/80 dark:text-amber-300/75">
+                (opsional)
+              </span>
+            </label>
+            <textarea
+              rows={2}
+              maxLength={500}
+              value={form.pesan_ob}
+              onChange={(e) => setForm({ ...form, pesan_ob: e.target.value })}
+              placeholder="Contoh: Siapkan 15 air mineral, kopi & teh, nyalakan AC & TV 15 menit sebelum mulai"
+              className="w-full rounded-xl border border-amber-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20 dark:border-navy-700 dark:bg-navy-950 dark:text-white"
+            />
+            <p className="mt-1 text-[11px] text-amber-800/85 dark:text-amber-300/80">
+              Otomatis diteruskan ke panel <strong>Persiapan TKC</strong> setiap hari jadwal ini berlangsung.
+            </p>
           </div>
 
           <div className="flex justify-end gap-2 pt-2">

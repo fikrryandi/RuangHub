@@ -7,7 +7,21 @@
  * ============================================================================
  */
 
-var RECURRING_PLAIN_TEXT_COLS = [1, 2, 3, 4, 5, 6, 10, 12];
+var RECURRING_PLAIN_TEXT_COLS = [1, 2, 3, 4, 5, 6, 10, 12, 13];
+
+function ensureRecurringPesanObColumn(sheet) {
+  var totalCols = HEADERS.RecurringSchedules.length;
+  if (sheet.getLastColumn() < totalCols) {
+    for (var c = sheet.getLastColumn() + 1; c <= totalCols; c++) {
+      sheet
+        .getRange(1, c)
+        .setValue(HEADERS.RecurringSchedules[c - 1])
+        .setBackground('#0b172a')
+        .setFontColor('#ffffff')
+        .setFontWeight('bold');
+    }
+  }
+}
 
 /**
  * Mengambil sheet RecurringSchedules, otomatis membuatnya jika belum ada
@@ -104,6 +118,7 @@ function handleSaveRecurringSchedule(body) {
   var judul = sanitizeText(body.judul_kegiatan, 150);
   var pic = sanitizeText(body.penanggung_jawab || user.nama, 120);
   var instansi = sanitizeText(body.asal_instansi || 'Internal', 150);
+  var pesanOb = sanitizeText(body.pesan_ob || '', 500);
   var status = String(body.status || 'aktif').toLowerCase() === 'nonaktif' ? 'nonaktif' : 'aktif';
 
   if (!roomId || isNaN(hari) || hari < 0 || hari > 6 || !jamMulai || !jamSelesai || !judul) {
@@ -140,6 +155,7 @@ function handleSaveRecurringSchedule(body) {
 
   try {
     var sheet = getOrCreateRecurringSheet();
+    ensureRecurringPesanObColumn(sheet);
     var existing = getAllRecurringSchedules();
 
     // Cek bentrok antar jadwal tetap aktif pada ruangan & hari yang sama
@@ -188,12 +204,29 @@ function handleSaveRecurringSchedule(body) {
             status,
             data[i][10] || user.username,
             data[i][11] || nowIso,
+            escapeFormula(pesanOb),
           ];
           var range = sheet.getRange(i + 1, 1, 1, HEADERS.RecurringSchedules.length);
           RECURRING_PLAIN_TEXT_COLS.forEach(function (colIdx) {
             sheet.getRange(i + 1, colIdx).setNumberFormat('@');
           });
           range.setValues([rowUpd]);
+
+          // Jika jadwal tetap ini sudah tercatat untuk hari ini di Bookings, ikut perbarui pesan TKC-nya
+          try {
+            var todayBkId = buildRecurringBookingId(id, formatWibDate(new Date()));
+            var foundToday = findBookingRowById(todayBkId);
+            if (foundToday && ['approved', 'berlangsung'].indexOf(foundToday.booking.status) !== -1) {
+              updateBookingFieldsByRow(foundToday.rowIndex, {
+                nama_pemesan: escapeFormula(pic),
+                asal_instansi: escapeFormula(instansi),
+                keperluan: escapeFormula(judul),
+                pesan_ob: escapeFormula(pesanOb || 'Persiapan rutin Jadwal Tetap: ' + judul),
+                updated_at: nowIso,
+              });
+            }
+          } catch (syncEditErr) {}
+
           writeLog(
             user.username,
             'UPDATE_RECURRING_SCHEDULE',
@@ -220,6 +253,7 @@ function handleSaveRecurringSchedule(body) {
       status,
       user.username,
       nowIso,
+      escapeFormula(pesanOb),
     ];
     appendSafeRow(sheet, newRow, RECURRING_PLAIN_TEXT_COLS);
     writeLog(
@@ -378,7 +412,11 @@ function syncTodayRecurringBookings(nowInput, forceRun) {
           'jadwal_tetap',
           nowIso,
           nowIso,
-          escapeFormula('Persiapan rutin Jadwal Tetap: ' + (rec.judul_kegiatan || '-')),
+          escapeFormula(
+            rec.pesan_ob
+              ? rec.pesan_ob
+              : 'Persiapan rutin Jadwal Tetap: ' + (rec.judul_kegiatan || '-')
+          ),
           'belum',
           '',
           '',

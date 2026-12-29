@@ -91,6 +91,7 @@ var HEADERS = {
     'status',
     'created_by',
     'created_at',
+    'pesan_ob',
   ],
   Items: [
     'id',
