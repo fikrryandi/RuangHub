@@ -408,65 +408,6 @@ export function CalendarPage() {
         </div>
       </div>
 
-      {/* KETERANGAN WARNA INTERAKTIF (Legend + Filter Cepat per Status) */}
-      <div className="rounded-3xl border border-slate-200/80 bg-gradient-to-r from-white via-emerald-50/30 to-violet-50/30 p-4 shadow-soft dark:border-navy-800 dark:from-navy-900 dark:via-navy-900 dark:to-navy-950">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-extrabold text-navy-950 dark:text-white">
-            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-emerald-500 text-white shadow-xs">
-              <Sparkles className="h-3.5 w-3.5" />
-            </span>
-            <span>Keterangan Warna Jadwal</span>
-            <span className="hidden text-[11px] font-medium text-slate-400 sm:inline">
-              (Klik label warna untuk menyaring tampilan kalender)
-            </span>
-          </div>
-
-          {categoryFilter !== 'all' && (
-            <button
-              type="button"
-              onClick={() => setCategoryFilter('all')}
-              className="inline-flex items-center gap-1 rounded-lg bg-slate-200/80 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-300 dark:bg-navy-800 dark:text-slate-200"
-            >
-              <Filter className="h-3 w-3" />
-              Tampilkan Semua ({visibleCategoryCounts.all})
-            </button>
-          )}
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {COLOR_LEGEND.map((item) => {
-            const isSelected = categoryFilter === item.key;
-            const count = visibleCategoryCounts[item.key] || 0;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setCategoryFilter((prev) => (prev === item.key ? 'all' : item.key))}
-                className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-                  item.pillClass
-                } ${
-                  isSelected
-                    ? 'scale-[1.03] ring-2 ring-navy-900/30 shadow-sm dark:ring-white/40'
-                    : 'hover:scale-[1.02] hover:shadow-xs'
-                }`}
-              >
-                <span className={`h-3 w-3 shrink-0 rounded-full shadow-xs ${item.dotClass}`} />
-                <span>{item.label}</span>
-                <span className="tabular-nums rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-extrabold text-navy-900 dark:bg-navy-950/70 dark:text-white">
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-
-          {/* Legend Masa Toleransi */}
-          <span className="inline-flex items-center gap-2 rounded-xl border border-amber-300/80 bg-amber-50/70 px-3 py-1.5 text-xs font-bold text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-            <span className="h-3.5 w-5 rounded border border-amber-400 bg-tolerance-hatch" />
-            <span>Masa Toleransi ({settings.durasi_toleransi_menit || 30} mnt)</span>
-          </span>
-        </div>
-      </div>
-
       {/* TAMPILAN BULAN */}
       {view === 'month' && (
         <div className="overflow-hidden rounded-3xl border border-emerald-200/80 bg-white shadow-soft dark:border-navy-800 dark:bg-navy-900">
@@ -799,6 +740,65 @@ export function CalendarPage() {
           </div>
         </div>
       )}
+
+      {/* KETERANGAN WARNA INTERAKTIF (di bawah kalender) */}
+      <div className="rounded-3xl border border-slate-200/80 bg-gradient-to-r from-white via-emerald-50/30 to-violet-50/30 p-4 shadow-soft dark:border-navy-800 dark:from-navy-900 dark:via-navy-900 dark:to-navy-950">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-extrabold text-navy-950 dark:text-white">
+            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-emerald-500 text-white shadow-xs">
+              <Sparkles className="h-3.5 w-3.5" />
+            </span>
+            <span>Keterangan Warna Jadwal</span>
+            <span className="hidden text-[11px] font-medium text-slate-400 sm:inline">
+              (Klik label warna untuk menyaring tampilan kalender)
+            </span>
+          </div>
+
+          {categoryFilter !== 'all' && (
+            <button
+              type="button"
+              onClick={() => setCategoryFilter('all')}
+              className="inline-flex items-center gap-1 rounded-lg bg-slate-200/80 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-300 dark:bg-navy-800 dark:text-slate-200"
+            >
+              <Filter className="h-3 w-3" />
+              Tampilkan Semua ({visibleCategoryCounts.all})
+            </button>
+          )}
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {COLOR_LEGEND.map((item) => {
+            const isSelected = categoryFilter === item.key;
+            const count = visibleCategoryCounts[item.key] || 0;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setCategoryFilter((prev) => (prev === item.key ? 'all' : item.key))}
+                className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                  item.pillClass
+                } ${
+                  isSelected
+                    ? 'scale-[1.03] ring-2 ring-navy-900/30 shadow-sm dark:ring-white/40'
+                    : 'hover:scale-[1.02] hover:shadow-xs'
+                }`}
+              >
+                <span className={`h-3 w-3 shrink-0 rounded-full shadow-xs ${item.dotClass}`} />
+                <span>{item.label}</span>
+                <span className="tabular-nums rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-extrabold text-navy-900 dark:bg-navy-950/70 dark:text-white">
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+
+          {/* Legend Masa Toleransi */}
+          <span className="inline-flex items-center gap-2 rounded-xl border border-amber-300/80 bg-amber-50/70 px-3 py-1.5 text-xs font-bold text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+            <span className="h-3.5 w-5 rounded border border-amber-400 bg-tolerance-hatch" />
+            <span>Masa Toleransi ({settings.durasi_toleransi_menit || 30} mnt)</span>
+          </span>
+        </div>
+      </div>
 
       {/* Modal Detail Cepat saat Klik Jadwal di Kalender */}
       <Modal
