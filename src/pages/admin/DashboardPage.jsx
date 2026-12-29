@@ -510,32 +510,33 @@ export function DashboardPage() {
             })}
       </div>
 
-      {/* BARIS 2: Ringkasan Lintas Operasional (Okupansi, TKC, Live Chat, Barang Resepsionis) */}
+      {/* BARIS 2: Ringkasan Lintas Operasional (Berwarna Gradien Lembut & Aksen Tajam) */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {/* Okupansi Gedung */}
         <Link
           to="/admin/sedang-dipakai"
-          className="group rounded-2xl border border-emerald-200/80 bg-white p-4 shadow-soft transition hover:-translate-y-0.5 hover:border-emerald-300 dark:border-navy-800 dark:bg-navy-900"
+          className="group relative overflow-hidden rounded-3xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50 via-teal-50/70 to-white p-4 shadow-soft transition-all duration-200 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-500/10 dark:border-emerald-500/30 dark:from-emerald-500/15 dark:via-teal-500/10 dark:to-navy-900"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400" />
+          <div className="flex items-center justify-between pt-0.5">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
               Okupansi Ruangan Live
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/25 transition-transform group-hover:scale-105">
               <Building2 className="h-4 w-4" />
             </span>
           </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <p className="tabular-nums text-2xl font-extrabold text-navy-950 dark:text-white">
+          <div className="mt-2.5 flex items-baseline justify-between">
+            <p className="tabular-nums text-3xl font-extrabold text-emerald-950 dark:text-white">
               {occupancyPct}%
             </p>
-            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-extrabold text-emerald-800 dark:bg-emerald-500/25 dark:text-emerald-200">
               {stats.active_rooms ?? 0} / {activeCatalogCount} ruang
             </span>
           </div>
-          <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-800">
+          <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-emerald-100/90 dark:bg-navy-800">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+              className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 transition-all duration-500"
               style={{ width: `${Math.min(100, Math.max(occupancyPct, stats.active_rooms ? 8 : 0))}%` }}
             />
           </div>
@@ -544,32 +545,33 @@ export function DashboardPage() {
         {/* Persiapan Tim TKC */}
         <Link
           to="/admin/tkc"
-          className="group rounded-2xl border border-amber-200/80 bg-white p-4 shadow-soft transition hover:-translate-y-0.5 hover:border-amber-300 dark:border-navy-800 dark:bg-navy-900"
+          className="group relative overflow-hidden rounded-3xl border border-amber-200/90 bg-gradient-to-br from-amber-50 via-orange-50/70 to-white p-4 shadow-soft transition-all duration-200 hover:-translate-y-1 hover:border-amber-300 hover:shadow-lg hover:shadow-amber-500/10 dark:border-amber-500/30 dark:from-amber-500/15 dark:via-orange-500/10 dark:to-navy-900"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500 via-orange-400 to-yellow-400" />
+          <div className="flex items-center justify-between pt-0.5">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">
               Persiapan Tim TKC
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-md shadow-amber-500/25 transition-transform group-hover:scale-105">
               <Coffee className="h-4 w-4" />
             </span>
           </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <p className="tabular-nums text-2xl font-extrabold text-navy-950 dark:text-white">
+          <div className="mt-2.5 flex items-baseline justify-between">
+            <p className="tabular-nums text-3xl font-extrabold text-amber-950 dark:text-white">
               {obStats.siap}/{obStats.total_active}
             </p>
-            <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-extrabold text-amber-800 dark:bg-amber-500/25 dark:text-amber-200">
               Sudah Siap
             </span>
           </div>
-          <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-bold">
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+          <div className="mt-2.5 flex flex-wrap gap-1.5 text-[10px] font-extrabold">
+            <span className="rounded-full bg-amber-200/80 px-2.5 py-0.5 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200">
               Belum: {obStats.belum}
             </span>
-            <span className="rounded-full bg-sky-100 px-2 py-0.5 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300">
+            <span className="rounded-full bg-sky-200/80 px-2.5 py-0.5 text-sky-900 dark:bg-sky-500/25 dark:text-sky-200">
               Proses: {obStats.proses}
             </span>
-            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+            <span className="rounded-full bg-emerald-200/80 px-2.5 py-0.5 text-emerald-900 dark:bg-emerald-500/25 dark:text-emerald-200">
               Siap: {obStats.siap}
             </span>
           </div>
@@ -578,27 +580,28 @@ export function DashboardPage() {
         {/* Live Chat Resepsionis */}
         <Link
           to="/admin/live-chat"
-          className="group rounded-2xl border border-teal-200/80 bg-white p-4 shadow-soft transition hover:-translate-y-0.5 hover:border-teal-300 dark:border-navy-800 dark:bg-navy-900"
+          className="group relative overflow-hidden rounded-3xl border border-cyan-200/90 bg-gradient-to-br from-cyan-50 via-sky-50/70 to-white p-4 shadow-soft transition-all duration-200 hover:-translate-y-1 hover:border-cyan-300 hover:shadow-lg hover:shadow-cyan-500/10 dark:border-cyan-500/30 dark:from-cyan-500/15 dark:via-sky-500/10 dark:to-navy-900"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-500" />
+          <div className="flex items-center justify-between pt-0.5">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
               Live Chat Resepsionis
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-100 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/25 transition-transform group-hover:scale-105">
               <MessageCircle className="h-4 w-4" />
             </span>
           </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <p className="tabular-nums text-2xl font-extrabold text-navy-950 dark:text-white">
+          <div className="mt-2.5 flex items-baseline justify-between">
+            <p className="tabular-nums text-3xl font-extrabold text-cyan-950 dark:text-white">
               {chatSummary.belum_dibaca}
             </p>
-            <span className="text-xs font-semibold text-teal-700 dark:text-teal-300">
+            <span className="rounded-full bg-cyan-100 px-2.5 py-0.5 text-xs font-extrabold text-cyan-800 dark:bg-cyan-500/25 dark:text-cyan-200">
               Belum Dibaca
             </span>
           </div>
-          <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="mt-2.5 flex items-center justify-between text-[11px] font-semibold text-cyan-900/75 dark:text-slate-300">
             <span>Total sesi: {chatSummary.total}</span>
-            <span className="inline-flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               {chatPresence.online_count} admin online
             </span>
@@ -608,25 +611,26 @@ export function DashboardPage() {
         {/* Barang Pinjaman Resepsionis */}
         <Link
           to={isSuperAdmin ? '/admin/barang' : '/admin/sedang-dipakai'}
-          className="group rounded-2xl border border-indigo-200/80 bg-white p-4 shadow-soft transition hover:-translate-y-0.5 hover:border-indigo-300 dark:border-navy-800 dark:bg-navy-900"
+          className="group relative overflow-hidden rounded-3xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50 via-violet-50/70 to-white p-4 shadow-soft transition-all duration-200 hover:-translate-y-1 hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-500/10 dark:border-indigo-500/30 dark:from-indigo-500/15 dark:via-violet-500/10 dark:to-navy-900"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 via-violet-500 to-purple-500" />
+          <div className="flex items-center justify-between pt-0.5">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
               Barang Resepsionis
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-500/25 transition-transform group-hover:scale-105">
               <Package className="h-4 w-4" />
             </span>
           </div>
-          <div className="mt-2 flex items-baseline justify-between">
-            <p className="tabular-nums text-2xl font-extrabold text-navy-950 dark:text-white">
+          <div className="mt-2.5 flex items-baseline justify-between">
+            <p className="tabular-nums text-3xl font-extrabold text-indigo-950 dark:text-white">
               {itemsStats.borrowedUnits}/{itemsStats.totalUnits}
             </p>
-            <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+            <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-extrabold text-indigo-800 dark:bg-indigo-500/25 dark:text-indigo-200">
               Unit Dipinjam
             </span>
           </div>
-          <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="mt-2.5 text-[11px] font-semibold text-indigo-900/75 dark:text-slate-300">
             {itemsStats.activeTypes} jenis perlengkapan aktif (HDMI, Charger, dll.)
           </p>
         </Link>
@@ -635,23 +639,23 @@ export function DashboardPage() {
       {/* BARIS 3: GRAFIK UTAMA — Tren Pemakaian Ruangan + Donut Distribusi Status */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Grafik Tren Booking (Area + Bar Interaktif) */}
-        <div className="overflow-hidden rounded-3xl border border-sky-200/70 bg-white shadow-soft dark:border-navy-800 dark:bg-navy-900 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-100 bg-gradient-to-r from-sky-50 via-emerald-50/50 to-white px-5 py-4 dark:border-navy-800 dark:from-sky-500/15 dark:via-emerald-500/10 dark:to-navy-900">
+        <div className="overflow-hidden rounded-3xl border border-sky-200/80 bg-gradient-to-b from-white via-sky-50/25 to-emerald-50/25 shadow-soft dark:border-navy-800 dark:from-navy-900 dark:via-navy-900 dark:to-navy-950 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-sky-600 via-teal-600 to-emerald-600 px-5 py-4 text-white">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-emerald-500 text-white shadow-sm">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20 text-white backdrop-blur-sm">
                 <TrendingUp className="h-4 w-4" />
               </span>
               <div>
-                <h3 className="text-sm font-extrabold text-navy-950 dark:text-white">
+                <h3 className="text-sm font-extrabold text-white">
                   Tren Pemakaian Ruangan
                 </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-sky-100">
                   Grafik harian jumlah booking &amp; jam pemakaian (arahkan kursor untuk detail)
                 </p>
               </div>
             </div>
 
-            <div className="flex rounded-xl bg-slate-100 p-1 text-[11px] font-bold dark:bg-navy-950">
+            <div className="flex rounded-xl bg-black/20 p-1 text-[11px] font-bold backdrop-blur-sm">
               {[7, 14].map((n) => (
                 <button
                   key={n}
@@ -662,8 +666,8 @@ export function DashboardPage() {
                   }}
                   className={`rounded-lg px-2.5 py-1 transition ${
                     trendRange === n
-                      ? 'bg-white text-navy-950 shadow-xs dark:bg-emerald-600 dark:text-white'
-                      : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                      ? 'bg-white text-teal-800 shadow-sm'
+                      : 'text-white/80 hover:text-white'
                   }`}
                 >
                   {n} Hari
@@ -674,38 +678,38 @@ export function DashboardPage() {
 
           <div className="p-5">
             {/* Tooltip bar interaktif */}
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-50 px-3.5 py-2 text-xs dark:bg-navy-950/70">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-200/70 bg-gradient-to-r from-sky-50/90 via-white to-emerald-50/90 px-3.5 py-2.5 text-xs dark:border-navy-700 dark:from-navy-950/90 dark:via-navy-900 dark:to-navy-950/90">
               {hoveredTrendPoint ? (
                 <>
                   <span className="font-extrabold text-navy-950 dark:text-white">
                     {formatTanggalId(hoveredTrendPoint.dateStr, true)}
                     {hoveredTrendPoint.isToday ? ' (Hari Ini)' : ''}
                   </span>
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold">
-                    <span className="text-emerald-700 dark:text-emerald-400">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold">
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
                       {hoveredTrendPoint.count} booking
                     </span>
-                    <span className="text-sky-700 dark:text-sky-400">
+                    <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300">
                       {hoveredTrendPoint.hours} jam
                     </span>
-                    <span className="text-indigo-700 dark:text-indigo-400">
+                    <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-300">
                       {hoveredTrendPoint.people} peserta
                     </span>
                   </div>
                 </>
               ) : (
                 <>
-                  <span className="font-bold text-slate-600 dark:text-slate-300">
+                  <span className="font-extrabold text-sky-950 dark:text-sky-200">
                     Ringkasan {trendRange} Hari Terakhir
                   </span>
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold">
-                    <span className="text-emerald-700 dark:text-emerald-400">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold">
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
                       {trendData.totalCount} booking
                     </span>
-                    <span className="text-sky-700 dark:text-sky-400">
+                    <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300">
                       {trendData.totalHours} jam total
                     </span>
-                    <span className="text-indigo-700 dark:text-indigo-400">
+                    <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-300">
                       {trendData.totalPeople} peserta
                     </span>
                   </div>
@@ -855,10 +859,10 @@ export function DashboardPage() {
               </svg>
             </div>
 
-            {/* Footer Mini Insights */}
-            <div className="mt-3 grid grid-cols-3 gap-2.5 border-t border-slate-100 pt-3 text-center dark:border-navy-800">
-              <div className="rounded-xl bg-emerald-50/70 px-2 py-2 dark:bg-emerald-500/10">
-                <p className="text-[10px] font-bold uppercase text-emerald-700/80 dark:text-emerald-300">
+            {/* Footer Mini Insights Berwarna */}
+            <div className="mt-3 grid grid-cols-3 gap-2.5 border-t border-sky-100 pt-3 text-center dark:border-navy-800">
+              <div className="rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-teal-50/80 px-2.5 py-2.5 dark:border-emerald-500/30 dark:from-emerald-500/15 dark:to-teal-500/10">
+                <p className="text-[10px] font-extrabold uppercase text-emerald-700 dark:text-emerald-300">
                   Hari Tersibuk
                 </p>
                 <p className="mt-0.5 truncate text-xs font-extrabold text-emerald-950 dark:text-white">
@@ -867,16 +871,16 @@ export function DashboardPage() {
                     : '-'}
                 </p>
               </div>
-              <div className="rounded-xl bg-sky-50/70 px-2 py-2 dark:bg-sky-500/10">
-                <p className="text-[10px] font-bold uppercase text-sky-700/80 dark:text-sky-300">
+              <div className="rounded-2xl border border-sky-200/80 bg-gradient-to-br from-sky-50 to-blue-50/80 px-2.5 py-2.5 dark:border-sky-500/30 dark:from-sky-500/15 dark:to-blue-500/10">
+                <p className="text-[10px] font-extrabold uppercase text-sky-700 dark:text-sky-300">
                   Total Jam Rapat
                 </p>
                 <p className="tabular-nums mt-0.5 text-xs font-extrabold text-sky-950 dark:text-white">
                   {trendData.totalHours} jam
                 </p>
               </div>
-              <div className="rounded-xl bg-indigo-50/70 px-2 py-2 dark:bg-indigo-500/10">
-                <p className="text-[10px] font-bold uppercase text-indigo-700/80 dark:text-indigo-300">
+              <div className="rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50 to-violet-50/80 px-2.5 py-2.5 dark:border-indigo-500/30 dark:from-indigo-500/15 dark:to-violet-500/10">
+                <p className="text-[10px] font-extrabold uppercase text-indigo-700 dark:text-indigo-300">
                   Total Peserta
                 </p>
                 <p className="tabular-nums mt-0.5 text-xs font-extrabold text-indigo-950 dark:text-white">
@@ -888,17 +892,17 @@ export function DashboardPage() {
         </div>
 
         {/* Grafik Donut Distribusi Status Booking */}
-        <div className="overflow-hidden rounded-3xl border border-violet-200/70 bg-white shadow-soft dark:border-navy-800 dark:bg-navy-900 lg:col-span-5">
-          <div className="flex items-center justify-between border-b border-violet-100 bg-gradient-to-r from-violet-50 via-purple-50/60 to-white px-5 py-4 dark:border-navy-800 dark:from-violet-500/15 dark:via-purple-500/10 dark:to-navy-900">
+        <div className="overflow-hidden rounded-3xl border border-violet-200/80 bg-gradient-to-b from-white via-violet-50/25 to-fuchsia-50/20 shadow-soft dark:border-navy-800 dark:from-navy-900 dark:via-navy-900 dark:to-navy-950 lg:col-span-5">
+          <div className="flex items-center justify-between bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 px-5 py-4 text-white">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 text-white shadow-sm">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20 text-white backdrop-blur-sm">
                 <PieChart className="h-4 w-4" />
               </span>
               <div>
-                <h3 className="text-sm font-extrabold text-navy-950 dark:text-white">
+                <h3 className="text-sm font-extrabold text-white">
                   Distribusi Status Booking
                 </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-violet-100">
                   Proporsi keseluruhan riwayat pemesanan
                 </p>
               </div>
@@ -907,7 +911,7 @@ export function DashboardPage() {
 
           <div className="flex flex-col items-center gap-5 p-5 sm:flex-row lg:flex-col xl:flex-row">
             {/* SVG Donut Ring */}
-            <div className="relative flex h-40 w-40 shrink-0 items-center justify-center">
+            <div className="relative flex h-44 w-44 shrink-0 items-center justify-center rounded-full bg-white/80 p-2 shadow-inner ring-1 ring-violet-100 dark:bg-navy-950/60 dark:ring-navy-800">
               <svg viewBox="0 0 150 150" className="h-full w-full -rotate-90">
                 <circle
                   cx="75"
@@ -943,35 +947,44 @@ export function DashboardPage() {
                 <span className="tabular-nums text-2xl font-extrabold text-navy-950 dark:text-white">
                   {hoveredDonutSeg ? hoveredDonutSeg.count : statusDonut.total}
                 </span>
-                <span className="max-w-[82px] truncate text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <span className="max-w-[82px] truncate text-[10px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-300">
                   {hoveredDonutSeg ? `${hoveredDonutSeg.pct}%` : 'Total Data'}
                 </span>
               </div>
             </div>
 
-            {/* Legend Interaktif */}
+            {/* Legend Interaktif Berwarna */}
             <div className="w-full flex-1 space-y-2">
-              {statusDonut.arcs.map((seg) => (
-                <div
-                  key={seg.key}
-                  onMouseEnter={() => setHoveredDonutKey(seg.key)}
-                  onMouseLeave={() => setHoveredDonutKey(null)}
-                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-xs transition ${
-                    hoveredDonutKey === seg.key
-                      ? 'bg-slate-100 dark:bg-navy-800'
-                      : 'hover:bg-slate-50 dark:hover:bg-navy-800/50'
-                  }`}
-                >
-                  <span className="flex min-w-0 items-center gap-2 font-semibold text-slate-700 dark:text-slate-200">
-                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${seg.dot}`} />
-                    <span className="truncate">{seg.label}</span>
-                  </span>
-                  <span className="tabular-nums shrink-0 font-extrabold text-navy-950 dark:text-white">
-                    {seg.count}{' '}
-                    <span className="font-semibold text-slate-400">({seg.pct}%)</span>
-                  </span>
-                </div>
-              ))}
+              {statusDonut.arcs.map((seg) => {
+                const rowTint = {
+                  selesai: 'border-sky-200/80 bg-sky-50/70 dark:border-sky-500/25 dark:bg-sky-500/10',
+                  berlangsung: 'border-emerald-200/80 bg-emerald-50/80 dark:border-emerald-500/25 dark:bg-emerald-500/10',
+                  approved: 'border-indigo-200/80 bg-indigo-50/70 dark:border-indigo-500/25 dark:bg-indigo-500/10',
+                  pending: 'border-amber-200/80 bg-amber-50/70 dark:border-amber-500/25 dark:bg-amber-500/10',
+                  other: 'border-rose-200/80 bg-rose-50/70 dark:border-rose-500/25 dark:bg-rose-500/10',
+                }[seg.key];
+                return (
+                  <div
+                    key={seg.key}
+                    onMouseEnter={() => setHoveredDonutKey(seg.key)}
+                    onMouseLeave={() => setHoveredDonutKey(null)}
+                    className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition ${rowTint} ${
+                      hoveredDonutKey === seg.key ? 'scale-[1.02] shadow-sm' : ''
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
+                      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${seg.dot}`} />
+                      <span className="truncate">{seg.label}</span>
+                    </span>
+                    <span className="tabular-nums shrink-0 font-extrabold text-navy-950 dark:text-white">
+                      {seg.count}{' '}
+                      <span className="font-semibold text-slate-500 dark:text-slate-400">
+                        ({seg.pct}%)
+                      </span>
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -980,24 +993,24 @@ export function DashboardPage() {
       {/* BARIS 4: Papan Status Semua Ruangan Live + Grafik Ranking Ruangan / Instansi / Jam Sibuk */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Papan Monitor Semua Ruangan Live */}
-        <div className="overflow-hidden rounded-3xl border border-emerald-200/70 bg-white shadow-soft dark:border-navy-800 dark:bg-navy-900 lg:col-span-6">
-          <div className="flex items-center justify-between border-b border-emerald-100 bg-gradient-to-r from-emerald-50 via-teal-50/70 to-white px-5 py-4 dark:border-navy-800 dark:from-emerald-500/15 dark:via-teal-500/10 dark:to-navy-900">
+        <div className="overflow-hidden rounded-3xl border border-emerald-200/80 bg-gradient-to-b from-white via-emerald-50/20 to-teal-50/25 shadow-soft dark:border-navy-800 dark:from-navy-900 dark:via-navy-900 dark:to-navy-950 lg:col-span-6">
+          <div className="flex items-center justify-between bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 px-5 py-4 text-white">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-sm">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20 text-white backdrop-blur-sm">
                 <Building2 className="h-4 w-4" />
               </span>
               <div>
-                <h3 className="text-sm font-extrabold text-navy-950 dark:text-white">
+                <h3 className="text-sm font-extrabold text-white">
                   Papan Status Ruangan Live ({liveRoomBoard.length})
                 </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-emerald-100">
                   Kondisi seluruh ruangan aktif pada hari ini secara realtime
                 </p>
               </div>
             </div>
             <Link
               to="/admin/ruangan"
-              className="inline-flex items-center gap-1 rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800 hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300"
+              className="inline-flex items-center gap-1 rounded-xl bg-white/20 px-3 py-1.5 text-xs font-extrabold text-white backdrop-blur-sm transition hover:bg-white/30"
             >
               Kelola <ArrowRight className="h-3.5 w-3.5" />
             </Link>
@@ -1012,15 +1025,17 @@ export function DashboardPage() {
               liveRoomBoard.map(({ room, ongoing, nextUpcoming, todayCount, adminOnly }) => {
                 const isOverdue = ongoing?.is_overdue;
                 const cardStyle = isOverdue
-                  ? 'border-amber-300 bg-amber-50/80 dark:border-amber-500/40 dark:bg-amber-500/15'
+                  ? 'border-amber-300 border-l-4 border-l-amber-500 bg-gradient-to-br from-amber-50 via-orange-50/80 to-rose-50/60 shadow-sm dark:border-amber-500/50 dark:from-amber-500/20 dark:via-orange-500/15 dark:to-navy-900'
                   : ongoing
-                  ? 'border-emerald-300 bg-emerald-50/75 dark:border-emerald-500/40 dark:bg-emerald-500/15'
-                  : 'border-slate-200/80 bg-slate-50/70 dark:border-navy-700 dark:bg-navy-950/60';
+                  ? 'border-emerald-300 border-l-4 border-l-emerald-500 bg-gradient-to-br from-emerald-100/80 via-teal-50/80 to-cyan-50/50 shadow-sm dark:border-emerald-500/50 dark:from-emerald-500/25 dark:via-teal-500/15 dark:to-navy-900'
+                  : adminOnly
+                  ? 'border-amber-200/90 border-l-4 border-l-gold-400 bg-gradient-to-br from-amber-50/70 via-yellow-50/40 to-white dark:border-amber-500/35 dark:from-amber-500/10 dark:to-navy-950/70'
+                  : 'border-sky-200/80 border-l-4 border-l-sky-400 bg-gradient-to-br from-sky-50/70 via-emerald-50/30 to-white hover:border-emerald-300 dark:border-navy-700 dark:border-l-emerald-500/70 dark:from-navy-800/80 dark:to-navy-950/70';
 
                 return (
                   <div
                     key={room.id}
-                    className={`rounded-2xl border p-3.5 transition ${cardStyle}`}
+                    className={`rounded-2xl border p-3.5 transition hover:-translate-y-0.5 ${cardStyle}`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -1033,38 +1048,39 @@ export function DashboardPage() {
                             />
                           )}
                         </p>
-                        <p className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
-                          <Users className="h-3 w-3" /> Maks. {room.kapasitas} org • {todayCount} jadwal hari ini
+                        <p className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                          <Users className="h-3 w-3 text-sky-500" /> Maks. {room.kapasitas} org •{' '}
+                          {todayCount} jadwal hari ini
                         </p>
                       </div>
 
                       {isOverdue ? (
-                        <span className="shrink-0 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                        <span className="shrink-0 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 px-2.5 py-0.5 text-[10px] font-extrabold text-white shadow-xs">
                           Overdue
                         </span>
                       ) : ongoing ? (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-emerald-600 to-teal-500 px-2.5 py-0.5 text-[10px] font-extrabold text-white shadow-xs">
                           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-lime-200" />
                           Dipakai
                         </span>
                       ) : (
-                        <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-200 dark:bg-navy-900 dark:text-emerald-300 dark:ring-emerald-500/30">
+                        <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
                           Tersedia
                         </span>
                       )}
                     </div>
 
                     {ongoing ? (
-                      <p className="mt-2 truncate text-[11px] font-semibold text-emerald-950 dark:text-emerald-100">
+                      <p className="mt-2 truncate text-[11px] font-bold text-emerald-950 dark:text-emerald-100">
                         {ongoing.nama_pemesan} • s/d {ongoing.jam_selesai} WIB
                       </p>
                     ) : nextUpcoming ? (
-                      <p className="mt-2 truncate text-[11px] text-slate-600 dark:text-slate-300">
+                      <p className="mt-2 truncate text-[11px] font-medium text-sky-900 dark:text-sky-200">
                         Berikutnya: <strong>{nextUpcoming.jam_mulai} WIB</strong> ({nextUpcoming.nama_pemesan})
                       </p>
                     ) : (
-                      <p className="mt-2 text-[11px] text-slate-400">
-                        Belum ada jadwal antrean berikutnya
+                      <p className="mt-2 text-[11px] font-medium text-slate-400">
+                        Siap dipesan — belum ada antrean berikutnya
                       </p>
                     )}
                   </div>
@@ -1075,23 +1091,23 @@ export function DashboardPage() {
         </div>
 
         {/* Grafik Analitik Multi-Tab: Ruangan Terpopuler / Top Instansi / Jam Sibuk */}
-        <div className="overflow-hidden rounded-3xl border border-amber-200/70 bg-white shadow-soft dark:border-navy-800 dark:bg-navy-900 lg:col-span-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-100 bg-gradient-to-r from-amber-50 via-orange-50/50 to-white px-5 py-4 dark:border-navy-800 dark:from-amber-500/15 dark:via-orange-500/10 dark:to-navy-900">
+        <div className="overflow-hidden rounded-3xl border border-amber-200/80 bg-gradient-to-b from-white via-amber-50/25 to-orange-50/25 shadow-soft dark:border-navy-800 dark:from-navy-900 dark:via-navy-900 dark:to-navy-950 lg:col-span-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-5 py-4 text-white">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-sm">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20 text-white backdrop-blur-sm">
                 <BarChart3 className="h-4 w-4" />
               </span>
               <div>
-                <h3 className="text-sm font-extrabold text-navy-950 dark:text-white">
+                <h3 className="text-sm font-extrabold text-white">
                   Analitik Penggunaan &amp; Jam Sibuk
                 </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-amber-100">
                   Peringkat ruangan, departemen teraktif, &amp; distribusi jam rapat
                 </p>
               </div>
             </div>
 
-            <div className="flex rounded-xl bg-slate-100 p-1 text-[11px] font-bold dark:bg-navy-950">
+            <div className="flex rounded-xl bg-black/20 p-1 text-[11px] font-bold backdrop-blur-sm">
               {[
                 { id: 'rooms', label: 'Ruangan' },
                 { id: 'instansi', label: 'Departemen' },
@@ -1103,8 +1119,8 @@ export function DashboardPage() {
                   onClick={() => setAnalyticsTab(t.id)}
                   className={`rounded-lg px-2.5 py-1 transition ${
                     analyticsTab === t.id
-                      ? 'bg-white text-navy-950 shadow-xs dark:bg-amber-500 dark:text-navy-950'
-                      : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                      ? 'bg-white text-orange-700 shadow-sm'
+                      : 'text-white/85 hover:text-white'
                   }`}
                 >
                   {t.label}
@@ -1115,31 +1131,63 @@ export function DashboardPage() {
 
           <div className="p-5">
             {analyticsTab === 'rooms' && (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {breakdownAnalytics.topRooms.map((r, i) => {
                   const pct = Math.round((r.count / breakdownAnalytics.maxRoomCount) * 100);
-                  const barColors = [
-                    'from-emerald-500 to-teal-400',
-                    'from-sky-500 to-blue-500',
-                    'from-indigo-500 to-violet-500',
-                    'from-amber-500 to-orange-500',
-                    'from-pink-500 to-rose-500',
-                    'from-cyan-500 to-sky-500',
+                  const rowStyles = [
+                    {
+                      wrap: 'border-emerald-200/80 bg-emerald-50/55 dark:border-emerald-500/25 dark:bg-emerald-500/10',
+                      rank: 'bg-emerald-500 text-white',
+                      bar: 'from-emerald-500 to-teal-400',
+                    },
+                    {
+                      wrap: 'border-sky-200/80 bg-sky-50/55 dark:border-sky-500/25 dark:bg-sky-500/10',
+                      rank: 'bg-sky-500 text-white',
+                      bar: 'from-sky-500 to-blue-500',
+                    },
+                    {
+                      wrap: 'border-violet-200/80 bg-violet-50/55 dark:border-violet-500/25 dark:bg-violet-500/10',
+                      rank: 'bg-violet-500 text-white',
+                      bar: 'from-indigo-500 to-violet-500',
+                    },
+                    {
+                      wrap: 'border-amber-200/80 bg-amber-50/55 dark:border-amber-500/25 dark:bg-amber-500/10',
+                      rank: 'bg-amber-500 text-white',
+                      bar: 'from-amber-500 to-orange-500',
+                    },
+                    {
+                      wrap: 'border-rose-200/80 bg-rose-50/55 dark:border-rose-500/25 dark:bg-rose-500/10',
+                      rank: 'bg-rose-500 text-white',
+                      bar: 'from-pink-500 to-rose-500',
+                    },
+                    {
+                      wrap: 'border-cyan-200/80 bg-cyan-50/55 dark:border-cyan-500/25 dark:bg-cyan-500/10',
+                      rank: 'bg-cyan-500 text-white',
+                      bar: 'from-cyan-500 to-sky-500',
+                    },
                   ];
+                  const st = rowStyles[i % rowStyles.length];
                   return (
-                    <div key={r.id}>
-                      <div className="mb-1 flex items-center justify-between text-xs">
-                        <span className="truncate font-bold text-slate-800 dark:text-slate-200">
-                          {r.name}
+                    <div key={r.id} className={`rounded-2xl border px-3.5 py-2.5 ${st.wrap}`}>
+                      <div className="mb-1.5 flex items-center justify-between text-xs">
+                        <span className="flex items-center gap-2 truncate font-extrabold text-slate-800 dark:text-slate-100">
+                          <span
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[10px] font-extrabold shadow-xs ${st.rank}`}
+                          >
+                            #{i + 1}
+                          </span>
+                          <span className="truncate">{r.name}</span>
                         </span>
                         <span className="tabular-nums shrink-0 font-extrabold text-navy-950 dark:text-white">
                           {r.count}x{' '}
-                          <span className="font-semibold text-slate-400">({r.hours} jam)</span>
+                          <span className="font-semibold text-slate-500 dark:text-slate-400">
+                            ({r.hours} jam)
+                          </span>
                         </span>
                       </div>
-                      <div className="h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-800">
+                      <div className="h-2.5 overflow-hidden rounded-full bg-white/90 dark:bg-navy-800">
                         <div
-                          className={`h-full rounded-full bg-gradient-to-r ${barColors[i % barColors.length]} transition-all duration-500`}
+                          className={`h-full rounded-full bg-gradient-to-r ${st.bar} transition-all duration-500`}
                           style={{ width: `${r.count > 0 ? Math.max(8, pct) : 0}%` }}
                         />
                       </div>
@@ -1227,17 +1275,17 @@ export function DashboardPage() {
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Kiri: Ruangan Sedang Dipakai + Jadwal Tetap Hari Ini */}
         <div className="space-y-5 lg:col-span-5">
-          <div className="overflow-hidden rounded-3xl border border-emerald-200/70 bg-white shadow-soft dark:border-navy-800 dark:bg-navy-900">
-            <div className="flex items-center justify-between border-b border-emerald-100 bg-gradient-to-r from-emerald-50 via-teal-50/70 to-white px-5 py-4 dark:border-navy-800 dark:from-emerald-500/15 dark:via-teal-500/10 dark:to-navy-900">
-              <h2 className="flex items-center gap-2 text-sm font-extrabold text-navy-950 dark:text-white">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-sm shadow-emerald-500/30">
+          <div className="overflow-hidden rounded-3xl border border-emerald-200/80 bg-gradient-to-b from-white via-emerald-50/20 to-teal-50/20 shadow-soft dark:border-navy-800 dark:from-navy-900 dark:via-navy-900 dark:to-navy-950">
+            <div className="flex items-center justify-between bg-gradient-to-r from-teal-600 via-emerald-600 to-green-600 px-5 py-4 text-white">
+              <h2 className="flex items-center gap-2 text-sm font-extrabold text-white">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 text-white backdrop-blur-sm">
                   <DoorOpen className="h-4 w-4" />
                 </span>
                 Ruangan Sedang Dipakai
               </h2>
               <Link
                 to="/admin/sedang-dipakai"
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800 transition hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300"
+                className="inline-flex items-center gap-1 rounded-xl bg-white/20 px-3 py-1.5 text-xs font-extrabold text-white backdrop-blur-sm transition hover:bg-white/30"
               >
                 Kelola <ArrowRight className="h-3.5 w-3.5" />
               </Link>
@@ -1311,16 +1359,16 @@ export function DashboardPage() {
 
           {/* Kartu Jadwal Tetap Hari Ini */}
           {recurringToday.length > 0 && (
-            <div className="overflow-hidden rounded-3xl border border-violet-200/80 bg-white shadow-soft dark:border-navy-800 dark:bg-navy-900">
-              <div className="flex items-center justify-between border-b border-violet-100 bg-gradient-to-r from-violet-50 to-white px-5 py-3.5 dark:border-navy-800 dark:from-violet-500/15 dark:to-navy-900">
-                <h3 className="flex items-center gap-2 text-xs font-extrabold text-violet-950 dark:text-violet-200">
-                  <Repeat className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+            <div className="overflow-hidden rounded-3xl border border-violet-200/80 bg-gradient-to-b from-white via-violet-50/25 to-indigo-50/25 shadow-soft dark:border-navy-800 dark:from-navy-900 dark:to-navy-950">
+              <div className="flex items-center justify-between bg-gradient-to-r from-violet-600 via-indigo-600 to-purple-600 px-5 py-3.5 text-white">
+                <h3 className="flex items-center gap-2 text-xs font-extrabold text-white">
+                  <Repeat className="h-4 w-4 text-violet-200" />
                   Jadwal Tetap Hari Ini ({recurringToday.length})
                 </h3>
                 {isSuperAdmin && (
                   <Link
                     to="/admin/jadwal-tetap"
-                    className="text-[11px] font-bold text-violet-700 hover:underline dark:text-violet-300"
+                    className="rounded-lg bg-white/20 px-2.5 py-1 text-[11px] font-extrabold text-white transition hover:bg-white/30"
                   >
                     Atur →
                   </Link>
@@ -1330,17 +1378,17 @@ export function DashboardPage() {
                 {recurringToday.map((rec) => (
                   <div
                     key={rec.booking_id}
-                    className="flex items-center justify-between gap-2 rounded-2xl bg-violet-50/70 px-3.5 py-2.5 text-xs dark:bg-violet-500/10"
+                    className="flex items-center justify-between gap-2 rounded-2xl border border-violet-200/70 bg-gradient-to-r from-violet-50/90 to-indigo-50/60 px-3.5 py-2.5 text-xs dark:border-violet-500/25 dark:from-violet-500/15 dark:to-indigo-500/10"
                   >
                     <div className="min-w-0">
                       <p className="truncate font-extrabold text-navy-950 dark:text-white">
                         {rec.room_name} — {rec.judul_kegiatan}
                       </p>
-                      <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="truncate text-[11px] text-slate-600 dark:text-slate-300">
                         {rec.penanggung_jawab} • {rec.asal_instansi}
                       </p>
                     </div>
-                    <span className="tabular-nums shrink-0 rounded-lg bg-white px-2 py-1 text-[11px] font-extrabold text-violet-700 ring-1 ring-violet-200 dark:bg-navy-900 dark:text-violet-300 dark:ring-violet-500/30">
+                    <span className="tabular-nums shrink-0 rounded-lg bg-violet-600 px-2.5 py-1 text-[11px] font-extrabold text-white shadow-xs">
                       {rec.jam_mulai}–{rec.jam_selesai}
                     </span>
                   </div>
@@ -1351,17 +1399,17 @@ export function DashboardPage() {
         </div>
 
         {/* Kanan: Booking Masuk Terbaru */}
-        <div className="overflow-hidden rounded-3xl border border-indigo-200/70 bg-white shadow-soft dark:border-navy-800 dark:bg-navy-900 lg:col-span-7">
-          <div className="flex items-center justify-between border-b border-indigo-100 bg-gradient-to-r from-indigo-50 via-sky-50/70 to-white px-5 py-4 dark:border-navy-800 dark:from-indigo-500/15 dark:via-sky-500/10 dark:to-navy-900">
-            <h2 className="flex items-center gap-2 text-sm font-extrabold text-navy-950 dark:text-white">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500 text-white shadow-sm shadow-indigo-500/30">
+        <div className="overflow-hidden rounded-3xl border border-indigo-200/80 bg-gradient-to-b from-white via-indigo-50/20 to-sky-50/20 shadow-soft dark:border-navy-800 dark:from-navy-900 dark:via-navy-900 dark:to-navy-950 lg:col-span-7">
+          <div className="flex items-center justify-between bg-gradient-to-r from-indigo-600 via-blue-600 to-sky-600 px-5 py-4 text-white">
+            <h2 className="flex items-center gap-2 text-sm font-extrabold text-white">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 text-white backdrop-blur-sm">
                 <Building2 className="h-4 w-4" />
               </span>
               Booking Terbaru
             </h2>
             <Link
               to="/admin/bookings"
-              className="inline-flex items-center gap-1 rounded-lg bg-indigo-100 px-2.5 py-1 text-xs font-bold text-indigo-800 transition hover:bg-indigo-200 dark:bg-indigo-500/20 dark:text-indigo-300"
+              className="inline-flex items-center gap-1 rounded-xl bg-white/20 px-3 py-1.5 text-xs font-extrabold text-white backdrop-blur-sm transition hover:bg-white/30"
             >
               Lihat Semua <ArrowRight className="h-3.5 w-3.5" />
             </Link>
