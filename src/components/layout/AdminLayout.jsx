@@ -762,9 +762,6 @@ export function AdminLayout() {
                 <h1 className="truncate text-sm font-extrabold text-navy-950 dark:text-white sm:text-base">
                   {pageTitle}
                 </h1>
-                <p className="hidden truncate text-[11px] text-slate-500 dark:text-slate-400 xl:block">
-                  {webName} • Panel {roleLabel}
-                </p>
               </div>
             </div>
 
