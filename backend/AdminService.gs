@@ -7,9 +7,16 @@
  */
 
 function handleGetVersion() {
+  var now = new Date();
+  // Sinkronisasi ringan Jadwal Tetap hari ini (dibatasi maksimal 1x per menit via CacheService)
+  // agar saat jam mulai tiba, ruangan langsung otomatis aktif di seluruh layar live!
+  try {
+    syncTodayRecurringBookings(now, false);
+  } catch (syncErr) {
+    Logger.log('Peringatan sync jadwal tetap: ' + syncErr.message);
+  }
   var ver = getDataVersion();
   var settings = getSettingsMap();
-  var now = new Date();
   return {
     ok: true,
     data_version: ver,
@@ -39,10 +46,13 @@ function handleGetChanges(params) {
 }
 
 function handleGetPublicData() {
+  var now = new Date();
+  try {
+    syncTodayRecurringBookings(now, false);
+  } catch (e) {}
   var ver = getDataVersion();
   var cacheKey = 'public_data_v_' + ver;
   var cached = getCachedJson(cacheKey);
-  var now = new Date();
 
   if (cached) {
     cached.server_time = now.toISOString();
@@ -98,8 +108,11 @@ function handleGetSettings(params) {
 
 function handleGetAdminDashboard(body) {
   requireAuth(body.token, ['admin', 'superadmin']);
-  var ver = getDataVersion();
   var now = new Date();
+  try {
+    syncTodayRecurringBookings(now, false);
+  } catch (e) {}
+  var ver = getDataVersion();
   var todayStr = formatWibDate(now);
   var monthPrefix = todayStr.slice(0, 7);
 
@@ -152,6 +165,8 @@ function handleGetAdminDashboard(body) {
     return String(b.created_at).localeCompare(String(a.created_at));
   });
 
+  var todayRecurring = getTodayRecurringReminders(roomsMap, bookings, now);
+
   return {
     ok: true,
     data_version: ver,
@@ -172,7 +187,8 @@ function handleGetAdminDashboard(body) {
     active_bookings: activeBookings,
     overdue_bookings: overdueBookings,
     next_booking_warnings: nextBookingWarnings,
-    recent_bookings: enriched.slice(0, 12),
+    recurring_today: todayRecurring,
+    recent_bookings: enriched.slice(0, 15),
     rooms: rooms,
     settings: settings,
   };

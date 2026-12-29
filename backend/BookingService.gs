@@ -511,6 +511,8 @@ function checkBookingConflict(opts) {
     var rec = recurringList[r];
     if (rec.room_id !== roomId) continue;
     if (Number(rec.hari) !== dayOfWeek) continue;
+    // Abaikan jadwal tetap yang merupakan sumber booking yang sedang diedit/diperpanjang
+    if (excludeId && String(excludeId) === buildRecurringBookingId(rec.id, tanggal)) continue;
 
     var recStart = timeToMinutes(rec.jam_mulai);
     var recBlockEnd = Math.min(
@@ -939,8 +941,11 @@ function handleMarkNoShow(body) {
 
 function handleGetAdminBookings(body) {
   var actor = requireAuth(body.token, ['admin', 'superadmin', 'tkc', 'ob']);
-  var ver = getDataVersion();
   var now = new Date();
+  try {
+    syncTodayRecurringBookings(now, false);
+  } catch (e) {}
+  var ver = getDataVersion();
   var rooms = getAllRooms();
   var roomsMap = indexRoomsById(rooms);
   var bookings = getAllBookings();
@@ -981,8 +986,11 @@ function handleGetAdminBookings(body) {
  */
 function handleGetObTasks(body) {
   requireAuth(body.token, ['tkc', 'ob', 'admin', 'superadmin']);
-  var ver = getDataVersion();
   var now = new Date();
+  try {
+    syncTodayRecurringBookings(now, false);
+  } catch (e) {}
+  var ver = getDataVersion();
   var todayStr = formatWibDate(now);
   var rooms = getAllRooms();
   var roomsMap = indexRoomsById(rooms);

@@ -16,6 +16,7 @@ import {
   AlertTriangle,
   Package,
   Image as ImageIcon,
+  Repeat,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { parseBorrowedItems } from '../../utils/items';
@@ -422,9 +423,17 @@ export function BookingsPage() {
                     }`}
                   >
                     <td className="px-4 py-3.5">
-                      <p className="font-mono text-[10px] font-bold text-slate-400">
-                        {b.kode_booking}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="font-mono text-[10px] font-bold text-slate-400">
+                          {b.kode_booking}
+                        </p>
+                        {b.dibuat_oleh === 'jadwal_tetap' && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-violet-100 px-1.5 py-0.5 text-[9px] font-extrabold text-violet-800 dark:bg-violet-500/20 dark:text-violet-300">
+                            <Repeat className="h-2.5 w-2.5" />
+                            Jadwal Tetap
+                          </span>
+                        )}
+                      </div>
                       <p className="font-bold text-slate-900 dark:text-white">{b.nama_pemesan}</p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
                         {b.asal_instansi}

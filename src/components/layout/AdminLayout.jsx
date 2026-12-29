@@ -17,6 +17,7 @@ import {
   ExternalLink,
   CheckCircle2,
   MessageCircle,
+  Repeat,
   UserCog,
   X,
 } from 'lucide-react';
@@ -129,6 +130,7 @@ export function AdminLayout() {
   const knownObTaskIdsRef = useRef(null);
   const alertedWarningsRef = useRef(new Set());
   const alertedOverdueRef = useRef(new Map());
+  const alertedRecurringRef = useRef(new Set());
   const knownChatIdsRef = useRef(null);
   const prevChatUnreadMapRef = useRef(null);
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
@@ -287,6 +289,34 @@ export function AdminLayout() {
   const serverOverdueBookings = dashboardQuery.data?.overdue_bookings || [];
   const activeBookings = dashboardQuery.data?.active_bookings || [];
   const nextWarnings = dashboardQuery.data?.next_booking_warnings || [];
+  const serverRecurringToday = dashboardQuery.data?.recurring_today || [];
+
+  // Hitung status realtime Jadwal Tetap hari ini (akan mulai <=15 mnt / sedang berlangsung)
+  const liveRecurringToday = useMemo(() => {
+    const nowParts = getWibParts(getSyncedNow());
+    return serverRecurringToday
+      .filter((r) => r.status !== 'selesai' && r.status !== 'cancelled' && r.status !== 'tidak_hadir')
+      .map((r) => {
+        const startMin = timeToMinutes(r.jam_mulai);
+        const endMin = timeToMinutes(r.jam_selesai);
+        const minsUntil = startMin - nowParts.totalMinutes;
+        const isStartingSoon = r.status === 'approved' && minsUntil > 0 && minsUntil <= 15;
+        const isRunningNow =
+          r.status === 'berlangsung' ||
+          (r.status === 'approved' && nowParts.totalMinutes >= startMin && nowParts.totalMinutes < endMin);
+        return {
+          ...r,
+          minutes_until_start: minsUntil,
+          is_starting_soon: isStartingSoon,
+          is_running_now: isRunningNow,
+        };
+      });
+  }, [serverRecurringToday, getSyncedNow, overdueTick]);
+
+  const urgentRecurringToday = useMemo(
+    () => liveRecurringToday.filter((r) => r.is_starting_soon || r.is_running_now),
+    [liveRecurringToday]
+  );
 
   // Gabungkan data overdue dari server + kalkulasi realtime jam sekarang terhadap sesi berlangsung
   const overdueBookings = useMemo(() => {
@@ -538,6 +568,49 @@ export function AdminLayout() {
     }
   }, [isOb, dashboardQuery.isSuccess, overdueBookings, toast, navigate]);
 
+  // Deteksi Jadwal Tetap akan mulai (<=15 menit) atau baru mulai berlangsung -> Toast + Popup + Suara ke Admin GA!
+  useEffect(() => {
+    if (isOb || !dashboardQuery.isSuccess || liveRecurringToday.length === 0) return;
+
+    liveRecurringToday.forEach((rec) => {
+      if (rec.is_starting_soon) {
+        const key = `soon:${rec.booking_id}`;
+        if (!alertedRecurringRef.current.has(key)) {
+          alertedRecurringRef.current.add(key);
+          const msg = `${rec.judul_kegiatan} di ${rec.room_name} akan dimulai dalam ${rec.minutes_until_start} menit (${rec.jam_mulai}–${rec.jam_selesai} WIB).`;
+          toast.info(msg, 'Pengingat Jadwal Tetap!');
+          showBrowserNotification({
+            title: `Jadwal Tetap Akan Mulai: ${rec.room_name}`,
+            body: msg,
+            tag: `rec-soon-${rec.booking_id}`,
+            onClick: () => navigate('/admin/sedang-dipakai'),
+          });
+          playNotificationChime(
+            'new_booking',
+            `Pengingat Admin GA. Jadwal tetap ${rec.judul_kegiatan} di ${rec.room_name} akan dimulai dalam ${rec.minutes_until_start} menit, pukul ${rec.jam_mulai} WIB.`
+          );
+        }
+      } else if (rec.is_running_now) {
+        const key = `started:${rec.booking_id}`;
+        if (!alertedRecurringRef.current.has(key)) {
+          alertedRecurringRef.current.add(key);
+          const msg = `${rec.judul_kegiatan} di ${rec.room_name} (${rec.jam_mulai}–${rec.jam_selesai} WIB) telah dimulai dan aktif di Ruangan Sedang Dipakai.`;
+          toast.info(msg, 'Jadwal Tetap Sedang Berlangsung');
+          showBrowserNotification({
+            title: `Jadwal Tetap Dimulai: ${rec.room_name}`,
+            body: msg,
+            tag: `rec-start-${rec.booking_id}`,
+            onClick: () => navigate('/admin/sedang-dipakai'),
+          });
+          playNotificationChime(
+            'new_booking',
+            `Pemberitahuan Admin GA. Jadwal tetap ${rec.judul_kegiatan} di ${rec.room_name} telah dimulai dan tercatat sedang berlangsung.`
+          );
+        }
+      }
+    });
+  }, [isOb, dashboardQuery.isSuccess, liveRecurringToday, toast, navigate]);
+
   useEffect(() => {
     nextWarnings.forEach((w) => {
       const key = `${w.booking_id}:${w.message}`;
@@ -642,7 +715,11 @@ export function AdminLayout() {
 
   const totalNotifCount = isOb
     ? obPendingCount
-    : (stats.pending || 0) + liveOverdueCount + (stats.no_show_action || 0) + chatUnreadCount;
+    : (stats.pending || 0) +
+      liveOverdueCount +
+      (stats.no_show_action || 0) +
+      chatUnreadCount +
+      urgentRecurringToday.length;
 
   return (
     <div className="flex min-h-screen items-stretch bg-gradient-to-br from-slate-50 via-sky-50/40 to-emerald-50/40 dark:from-navy-950 dark:via-[#0d1d35] dark:to-navy-950">
@@ -850,6 +927,56 @@ export function AdminLayout() {
                                     Pesan: {t.pesan_ob}
                                   </p>
                                 )}
+                              </div>
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+
+                      {!isOb && liveRecurringToday.length > 0 && (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">
+                            <span>Jadwal Tetap Hari Ini ({liveRecurringToday.length})</span>
+                            <Link
+                              to="/admin/sedang-dipakai"
+                              onClick={() => setNotifOpen(false)}
+                              className="hover:underline"
+                            >
+                              Pantau →
+                            </Link>
+                          </div>
+                          {liveRecurringToday.map((rec) => (
+                            <Link
+                              key={rec.booking_id}
+                              to="/admin/sedang-dipakai"
+                              onClick={() => setNotifOpen(false)}
+                              className="flex items-start gap-2.5 rounded-xl border border-violet-200/80 bg-violet-50/80 p-2.5 text-xs text-violet-950 transition hover:bg-violet-100 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-100"
+                            >
+                              <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <p className="truncate font-extrabold">
+                                    {rec.room_name} ({rec.jam_mulai}–{rec.jam_selesai})
+                                  </p>
+                                  <span
+                                    className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                                      rec.is_running_now
+                                        ? 'bg-emerald-600 text-white'
+                                        : rec.is_starting_soon
+                                        ? 'bg-amber-500 text-white'
+                                        : 'bg-violet-200 text-violet-900 dark:bg-violet-500/30 dark:text-violet-200'
+                                    }`}
+                                  >
+                                    {rec.is_running_now
+                                      ? 'Berlangsung'
+                                      : rec.is_starting_soon
+                                      ? `Mulai ${rec.minutes_until_start} mnt`
+                                      : 'Hari Ini'}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 truncate text-[11px] opacity-90">
+                                  {rec.judul_kegiatan} • {rec.penanggung_jawab}
+                                </p>
                               </div>
                             </Link>
                           ))}

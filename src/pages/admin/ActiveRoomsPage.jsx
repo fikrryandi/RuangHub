@@ -10,6 +10,7 @@ import {
   Building2,
   CheckCircle2,
   Package,
+  Repeat,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { parseBorrowedItems } from '../../utils/items';
@@ -36,6 +37,9 @@ export function ActiveRoomsPage() {
   }, [serverOffsetMs]);
 
   const activeBookings = dashboardQuery.data?.active_bookings || [];
+  const upcomingRecurringToday = (dashboardQuery.data?.recurring_today || []).filter(
+    (r) => r.status === 'approved'
+  );
 
   const handleConfirmAdminCheckout = async () => {
     if (!checkoutTarget) return;
@@ -113,9 +117,17 @@ export function ActiveRoomsPage() {
               <div className="p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <span className="font-mono text-xs font-bold text-slate-400">
-                      {b.kode_booking}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-xs font-bold text-slate-400">
+                        {b.kode_booking}
+                      </span>
+                      {b.dibuat_oleh === 'jadwal_tetap' && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-100 px-2 py-0.5 text-[10px] font-extrabold text-violet-800 dark:border-violet-500/30 dark:bg-violet-500/20 dark:text-violet-200">
+                          <Repeat className="h-3 w-3" />
+                          Jadwal Tetap
+                        </span>
+                      )}
+                    </div>
                     <h3 className="mt-0.5 flex items-center gap-2 text-lg font-extrabold text-navy-950 dark:text-white">
                       <Building2 className="h-5 w-5 text-emerald-500" />
                       {b.room_name}
@@ -222,6 +234,48 @@ export function ActiveRoomsPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Jadwal Tetap Hari Ini yang Akan Berjalan */}
+      {upcomingRecurringToday.length > 0 && (
+        <div className="rounded-3xl border border-violet-200/80 bg-violet-50/60 p-5 dark:border-violet-500/30 dark:bg-violet-500/10">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-sm font-extrabold text-violet-950 dark:text-violet-200">
+              <Repeat className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+              Jadwal Tetap Hari Ini (Akan Berjalan Otomatis)
+            </h3>
+            <span className="rounded-full bg-violet-200/80 px-2.5 py-0.5 text-[11px] font-bold text-violet-900 dark:bg-violet-500/30 dark:text-violet-200">
+              {upcomingRecurringToday.length} jadwal
+            </span>
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {upcomingRecurringToday.map((rec) => (
+              <div
+                key={rec.booking_id}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-violet-200/80 bg-white px-4 py-3 text-xs shadow-xs dark:border-navy-700 dark:bg-navy-900"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-extrabold text-navy-950 dark:text-white">
+                    {rec.room_name} — {rec.judul_kegiatan}
+                  </p>
+                  <p className="mt-0.5 truncate text-slate-500 dark:text-slate-400">
+                    PIC: {rec.penanggung_jawab} ({rec.asal_instansi})
+                  </p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="tabular-nums font-extrabold text-violet-700 dark:text-violet-300">
+                    {rec.jam_mulai}–{rec.jam_selesai} WIB
+                  </p>
+                  <p className="text-[10px] font-semibold text-slate-400">
+                    {rec.minutes_until_start > 0
+                      ? `Mulai dlm ${rec.minutes_until_start} mnt`
+                      : 'Segera aktif'}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
