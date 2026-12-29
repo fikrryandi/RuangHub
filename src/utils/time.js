@@ -166,6 +166,81 @@ export function getDayOfWeekWib(dateStr) {
 }
 
 /**
+ * Menambahkan/mengurangi hari dari string tanggal YYYY-MM-DD (deterministik UTC noon).
+ */
+export function addDaysWib(dateStr, deltaDays = 0) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr || '';
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + Number(deltaDays || 0), 12, 0, 0));
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
+}
+
+/**
+ * Membangun daftar tanggal berturut-turut dari startDateStr hingga endDateStr (inklusif).
+ * Mendukung opsi lewati akhir pekan (Sabtu & Minggu) dan batas maksimal hari kalender (default 31 hari / 1 bulan).
+ */
+export function buildConsecutiveDateList(
+  startDateStr,
+  endDateStr,
+  { skipWeekend = false, maxDays = 31 } = {}
+) {
+  if (
+    !startDateStr ||
+    !endDateStr ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(startDateStr) ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(endDateStr)
+  ) {
+    return {
+      dates: startDateStr ? [startDateStr] : [],
+      totalCalendarDays: startDateStr ? 1 : 0,
+      skippedWeekends: 0,
+      exceedsMax: false,
+      invalidRange: false,
+    };
+  }
+
+  if (endDateStr < startDateStr) {
+    return {
+      dates: [],
+      totalCalendarDays: 0,
+      skippedWeekends: 0,
+      exceedsMax: false,
+      invalidRange: true,
+    };
+  }
+
+  const [sy, sm, sd] = startDateStr.split('-').map(Number);
+  const [ey, em, ed] = endDateStr.split('-').map(Number);
+  const startUtc = Date.UTC(sy, sm - 1, sd, 12, 0, 0);
+  const endUtc = Date.UTC(ey, em - 1, ed, 12, 0, 0);
+  const totalCalendarDays = Math.round((endUtc - startUtc) / (24 * 60 * 60 * 1000)) + 1;
+  const exceedsMax = totalCalendarDays > maxDays;
+
+  const limit = Math.min(totalCalendarDays, maxDays);
+  const dates = [];
+  let skippedWeekends = 0;
+
+  for (let i = 0; i < limit; i++) {
+    const cur = addDaysWib(startDateStr, i);
+    const dow = getDayOfWeekWib(cur);
+    if (skipWeekend && (dow === 0 || dow === 6)) {
+      skippedWeekends += 1;
+      continue;
+    }
+    dates.push(cur);
+  }
+
+  return {
+    dates,
+    totalCalendarDays,
+    skippedWeekends,
+    exceedsMax,
+    invalidRange: false,
+  };
+}
+
+/**
  * Cek konflik jadwal di sisi frontend (cerminan akurat dari logika backend,
  * mencakup booking reguler, sesi berlangsung open-ended, dan Jadwal Tetap mingguan).
  */

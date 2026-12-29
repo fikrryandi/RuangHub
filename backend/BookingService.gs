@@ -111,6 +111,84 @@ function handleCheckStatus(params) {
   };
 }
 
+var MAX_CONSECUTIVE_BOOKING_DAYS = 31;
+
+function resolveTargetBookingDates(body) {
+  var dateRe = /^\d{4}-\d{2}-\d{2}$/;
+  var rawList = Array.isArray(body.tanggal_list) ? body.tanggal_list : [];
+  var skipWeekend = Boolean(body.skip_weekend);
+
+  if (rawList.length > 0) {
+    var seen = {};
+    var normalized = [];
+    for (var i = 0; i < rawList.length; i++) {
+      var d = String(rawList[i] || '').trim();
+      if (!dateRe.test(d)) {
+        return { ok: false, error: 'Format tanggal tidak valid: ' + d + ' (gunakan YYYY-MM-DD).' };
+      }
+      if (!seen[d]) {
+        seen[d] = true;
+        normalized.push(d);
+      }
+    }
+    normalized.sort();
+    if (normalized.length > MAX_CONSECUTIVE_BOOKING_DAYS) {
+      return {
+        ok: false,
+        error:
+          'Maksimal booking berturut-turut adalah ' +
+          MAX_CONSECUTIVE_BOOKING_DAYS +
+          ' hari dalam satu pengajuan.',
+      };
+    }
+    return { ok: true, dates: normalized };
+  }
+
+  var startDate = String(body.tanggal || '').trim();
+  var endDate = String(body.tanggal_selesai || '').trim();
+
+  if (!startDate || !dateRe.test(startDate)) {
+    return { ok: false, error: 'Format tanggal tidak valid (gunakan YYYY-MM-DD).' };
+  }
+  if (!endDate || endDate === startDate) {
+    return { ok: true, dates: [startDate] };
+  }
+  if (!dateRe.test(endDate)) {
+    return { ok: false, error: 'Format tanggal selesai tidak valid (gunakan YYYY-MM-DD).' };
+  }
+  if (endDate < startDate) {
+    return { ok: false, error: 'Tanggal selesai harus sama atau setelah tanggal mulai.' };
+  }
+
+  var dates = [];
+  for (var offset = 0; offset < MAX_CONSECUTIVE_BOOKING_DAYS + 2; offset++) {
+    var cur = addDaysToDateStr(startDate, offset);
+    if (cur > endDate) break;
+    if (offset >= MAX_CONSECUTIVE_BOOKING_DAYS) {
+      return {
+        ok: false,
+        error:
+          'Rentang booking berturut-turut maksimal ' +
+          MAX_CONSECUTIVE_BOOKING_DAYS +
+          ' hari kalender (1 bulan) per pengajuan.',
+      };
+    }
+    if (skipWeekend) {
+      var dow = getWibDayOfWeek(cur);
+      if (dow === 0 || dow === 6) continue;
+    }
+    dates.push(cur);
+  }
+
+  if (dates.length === 0) {
+    return {
+      ok: false,
+      error: 'Tidak ada tanggal aktif dalam rentang yang dipilih (semua tanggal adalah akhir pekan).',
+    };
+  }
+  return { ok: true, dates: dates };
+}
+
 function handleCreateBooking(body, isAdminManual) {
   var actorUser = null;
   if (isAdminManual) {
@@ -145,6 +223,7 @@ function handleCreateBooking(body, isAdminManual) {
       : Number(body.tambahan_orang);
   var tambahanOrang = isNaN(rawTambahan) ? -1 : Math.floor(rawTambahan);
   var overrideFlag = Boolean(body.override) && actorUser && actorUser.role === 'superadmin';
+  var skipConflicts = Boolean(body.skip_conflicts);
   var catatanAdmin = isAdminManual ? sanitizeText(body.catatan_admin || '', 300) : '';
 
   if (
@@ -152,7 +231,7 @@ function handleCreateBooking(body, isAdminManual) {
     !namaPemesan ||
     !asalInstansi ||
     !keperluan ||
-    !tanggal ||
+    (!tanggal && !(Array.isArray(body.tanggal_list) && body.tanggal_list.length > 0)) ||
     !jamMulai ||
     !jamSelesai
   ) {
@@ -178,9 +257,13 @@ function handleCreateBooking(body, isAdminManual) {
       };
     }
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
-    return { ok: false, error: 'Format tanggal tidak valid (gunakan YYYY-MM-DD).' };
+
+  var resolvedDates = resolveTargetBookingDates(body);
+  if (!resolvedDates.ok) {
+    return resolvedDates;
   }
+  var targetDates = resolvedDates.dates;
+
   if (overrideFlag && !catatanAdmin) {
     return { ok: false, error: 'Catatan alasan wajib diisi untuk booking paksa (override).' };
   }
@@ -188,6 +271,7 @@ function handleCreateBooking(body, isAdminManual) {
   var createdResponse = null;
   var createdRoom = null;
   var createdSettings = null;
+  var notifyBookingPayload = null;
 
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) {
@@ -273,14 +357,17 @@ function handleCreateBooking(body, isAdminManual) {
     var todayStr = formatWibDate(now);
     var nowMin = getWibMinutesNow(now);
     if (!overrideFlag) {
-      if (tanggal < todayStr) {
-        return { ok: false, error: 'Tidak dapat membooking tanggal yang sudah berlalu.' };
-      }
-      if (tanggal === todayStr && startMin < nowMin - 5) {
-        return {
-          ok: false,
-          error: 'Jam mulai yang dipilih sudah terlewat berdasarkan waktu server saat ini.',
-        };
+      for (var dIdx = 0; dIdx < targetDates.length; dIdx++) {
+        var checkTgl = targetDates[dIdx];
+        if (checkTgl < todayStr) {
+          return { ok: false, error: 'Tidak dapat membooking tanggal yang sudah berlalu (' + checkTgl + ').' };
+        }
+        if (checkTgl === todayStr && startMin < nowMin - 5) {
+          return {
+            ok: false,
+            error: 'Jam mulai yang dipilih sudah terlewat berdasarkan waktu server saat ini.',
+          };
+        }
       }
     }
 
@@ -288,10 +375,45 @@ function handleCreateBooking(body, isAdminManual) {
     var jamBlokirSampai = minutesToTime(blockUntilMin);
 
     var allBookings = getAllBookings();
-    if (!overrideFlag) {
-      var conflictCheck = checkBookingConflict({
-        roomId: roomId,
-        tanggal: tanggal,
+    var allItemsOverrideMap = null;
+    if (overrideFlag && rawBarangPinjam.length) {
+      allItemsOverrideMap = {};
+      getAllItems().forEach(function (it) {
+        allItemsOverrideMap[it.id] = it;
+      });
+    }
+
+    var validDatePlans = [];
+    var dateConflicts = [];
+
+    for (var ti = 0; ti < targetDates.length; ti++) {
+      var curDate = targetDates[ti];
+
+      if (!overrideFlag) {
+        var conflictCheck = checkBookingConflict({
+          roomId: roomId,
+          tanggal: curDate,
+          startMin: startMin,
+          blockUntilMin: blockUntilMin,
+          allBookings: allBookings,
+          settings: settings,
+          now: now,
+          excludeBookingId: null,
+        });
+
+        if (conflictCheck.conflict) {
+          dateConflicts.push({
+            tanggal: curDate,
+            code: 'SLOT_CONFLICT',
+            reason: conflictCheck.reason,
+          });
+          continue;
+        }
+      }
+
+      var itemCheck = checkItemsAvailabilityConflict({
+        itemIds: rawBarangPinjam,
+        tanggal: curDate,
         startMin: startMin,
         blockUntilMin: blockUntilMin,
         allBookings: allBookings,
@@ -300,57 +422,91 @@ function handleCreateBooking(body, isAdminManual) {
         excludeBookingId: null,
       });
 
-      if (conflictCheck.conflict) {
-        var suggestions = findAvailableSlotSuggestions(
-          roomId,
-          tanggal,
-          endMin - startMin,
-          settings,
-          allBookings
-        );
+      if (itemCheck.conflict && !overrideFlag) {
+        dateConflicts.push({
+          tanggal: curDate,
+          code: 'ITEM_CONFLICT',
+          reason: itemCheck.reason,
+        });
+        continue;
+      }
+
+      var resolvedItemsForDate = itemCheck.resolvedItems || [];
+      if (itemCheck.conflict && overrideFlag && allItemsOverrideMap) {
+        resolvedItemsForDate = rawBarangPinjam
+          .map(function (entry) {
+            var idVal = typeof entry === 'object' && entry ? String(entry.id || '') : String(entry || '');
+            return allItemsOverrideMap[idVal]
+              ? { id: allItemsOverrideMap[idVal].id, nama: allItemsOverrideMap[idVal].nama }
+              : null;
+          })
+          .filter(Boolean);
+      }
+
+      validDatePlans.push({
+        tanggal: curDate,
+        resolvedItems: resolvedItemsForDate,
+      });
+    }
+
+    if (dateConflicts.length > 0 && !overrideFlag) {
+      // Single-day: kembalikan respons & saran slot persis seperti sebelumnya
+      if (targetDates.length === 1) {
+        var firstConf = dateConflicts[0];
+        if (firstConf.code === 'SLOT_CONFLICT') {
+          var suggestions = findAvailableSlotSuggestions(
+            roomId,
+            targetDates[0],
+            endMin - startMin,
+            settings,
+            allBookings
+          );
+          return {
+            ok: false,
+            code: 'SLOT_CONFLICT',
+            error: firstConf.reason,
+            suggestions: suggestions,
+          };
+        }
         return {
           ok: false,
-          code: 'SLOT_CONFLICT',
-          error: conflictCheck.reason,
-          suggestions: suggestions,
+          code: 'ITEM_CONFLICT',
+          error: firstConf.reason,
+        };
+      }
+
+      // Multi-day: jika tidak mengizinkan lewati bentrok atau semua tanggal bentrok
+      if (!skipConflicts || validDatePlans.length === 0) {
+        var previewConflicts = dateConflicts
+          .slice(0, 3)
+          .map(function (c) {
+            return c.tanggal + ' (' + c.reason + ')';
+          })
+          .join('; ');
+        var extraCount = dateConflicts.length > 3 ? ' (+' + (dateConflicts.length - 3) + ' tanggal lainnya)' : '';
+        return {
+          ok: false,
+          code: 'MULTI_DAY_CONFLICT',
+          error:
+            validDatePlans.length === 0
+              ? 'Seluruh tanggal dalam rentang yang dipilih bentrok atau tidak tersedia: ' +
+                previewConflicts +
+                extraCount
+              : 'Terdapat ' +
+                dateConflicts.length +
+                ' tanggal yang bentrok: ' +
+                previewConflicts +
+                extraCount,
+          conflicts: dateConflicts,
         };
       }
     }
 
-    var itemCheck = checkItemsAvailabilityConflict({
-      itemIds: rawBarangPinjam,
-      tanggal: tanggal,
-      startMin: startMin,
-      blockUntilMin: blockUntilMin,
-      allBookings: allBookings,
-      settings: settings,
-      now: now,
-      excludeBookingId: null,
-    });
-    if (itemCheck.conflict && !overrideFlag) {
-      return {
-        ok: false,
-        code: 'ITEM_CONFLICT',
-        error: itemCheck.reason,
-      };
-    }
-    var resolvedItems = itemCheck.resolvedItems || [];
-    if (itemCheck.conflict && overrideFlag && rawBarangPinjam.length) {
-      var allItemsOverride = getAllItems();
-      var itemMapOv = {};
-      allItemsOverride.forEach(function (it) {
-        itemMapOv[it.id] = it;
-      });
-      resolvedItems = rawBarangPinjam
-        .map(function (entry) {
-          var idVal = typeof entry === 'object' && entry ? String(entry.id || '') : String(entry || '');
-          return itemMapOv[idVal] ? { id: itemMapOv[idVal].id, nama: itemMapOv[idVal].nama } : null;
-        })
-        .filter(Boolean);
+    if (validDatePlans.length === 0) {
+      return { ok: false, error: 'Tidak ada tanggal valid untuk diproses.' };
     }
 
-    var id = 'BK-' + Utilities.getUuid().slice(0, 8).toUpperCase();
-    var kodeBooking = generateUniqueBookingCode(allBookings);
+    // 1 PIN Checkout bersama untuk seluruh rangkaian hari berturut-turut agar mudah diingat pemesan
     var plainPin = generateRandomPin(6);
     var pinHash = hashSecret(plainPin);
     var nowIso = now.toISOString();
@@ -360,93 +516,58 @@ function handleCreateBooking(body, isAdminManual) {
       initialStatus = body.status === 'pending' ? 'pending' : 'approved';
     }
 
-    var rowData = [
-      id,
-      kodeBooking,
-      pinHash,
-      roomId,
-      escapeFormula(namaPemesan),
-      escapeFormula(asalInstansi),
-      escapeFormula(keperluan),
-      escapeFormula(keterangan),
-      escapeFormula(noHp),
-      tanggal,
-      jamMulai,
-      jamSelesai,
-      jamBlokirSampai,
-      jumlahOrang,
-      initialStatus,
-      '',
-      '',
-      '',
-      escapeFormula(overrideFlag ? '[OVERRIDE] ' + catatanAdmin : catatanAdmin),
-      isAdminManual ? 'admin' : 'public',
-      nowIso,
-      nowIso,
-      escapeFormula(pesanOb),
-      'belum',
-      '',
-      '',
-      '',
-      '',
-      JSON.stringify(resolvedItems),
-      tambahanOrang,
-    ];
+    var isMultiDay = validDatePlans.length > 1;
+    var batchBookingsPool = allBookings.slice();
+    var rowsToAppend = [];
+    var createdBookings = [];
 
-    var sheet = getSheet(SHEET_NAMES.BOOKINGS);
-    ensureBookingsObColumns(sheet);
-    appendSafeRow(sheet, rowData, BOOKING_PLAIN_TEXT_COLS);
+    for (var pi = 0; pi < validDatePlans.length; pi++) {
+      var plan = validDatePlans[pi];
+      var id = 'BK-' + Utilities.getUuid().slice(0, 8).toUpperCase();
+      var kodeBooking = generateUniqueBookingCode(batchBookingsPool);
+      batchBookingsPool.push({ kode_booking: kodeBooking });
 
-    if (!isAdminManual) {
-      recordRateLimitHit('rl_pub_book_' + cleanKey(body.nama_pemesan || 'anon'), 600);
-    }
+      var dayKeterangan = keterangan;
+      if (isMultiDay) {
+        var dayTag = '[Hari ' + (pi + 1) + '/' + validDatePlans.length + ']';
+        dayKeterangan = keterangan ? dayTag + ' ' + keterangan : dayTag;
+      }
 
-    var logAction = overrideFlag
-      ? 'OVERRIDE_BOOKING'
-      : isAdminManual
-      ? 'CREATE_MANUAL_BOOKING'
-      : 'CREATE_BOOKING';
-    var actorLabel = actorUser ? actorUser.username : 'public:' + namaPemesan;
-    var extraPeopleSummary =
-      tambahanOrang > 0
-        ? ' | Peserta: ' + jumlahOrang + ' + ' + tambahanOrang + ' tambahan (' + (jumlahOrang + tambahanOrang) + ' org)'
-        : '';
-    var itemsSummary = resolvedItems.length
-      ? ' | Barang: ' +
-        resolvedItems
-          .map(function (it) {
-            return it.nama;
-          })
-          .join(', ')
-      : '';
-    writeLog(
-      actorLabel,
-      logAction,
-      kodeBooking +
-        ' | ' +
-        room.nama +
-        ' | ' +
-        tanggal +
-        ' ' +
-        jamMulai +
-        '-' +
-        jamSelesai +
-        ' (blokir s/d ' +
-        jamBlokirSampai +
-        ')' +
-        extraPeopleSummary +
-        itemsSummary +
-        (overrideFlag ? ' | OVERRIDE: ' + catatanAdmin : '')
-    );
+      var rowData = [
+        id,
+        kodeBooking,
+        pinHash,
+        roomId,
+        escapeFormula(namaPemesan),
+        escapeFormula(asalInstansi),
+        escapeFormula(keperluan),
+        escapeFormula(dayKeterangan),
+        escapeFormula(noHp),
+        plan.tanggal,
+        jamMulai,
+        jamSelesai,
+        jamBlokirSampai,
+        jumlahOrang,
+        initialStatus,
+        '',
+        '',
+        '',
+        escapeFormula(overrideFlag ? '[OVERRIDE] ' + catatanAdmin : catatanAdmin),
+        isAdminManual ? 'admin' : 'public',
+        nowIso,
+        nowIso,
+        escapeFormula(pesanOb),
+        'belum',
+        '',
+        '',
+        '',
+        '',
+        JSON.stringify(plan.resolvedItems),
+        tambahanOrang,
+      ];
 
-    var newVer = bumpDataVersion();
-
-    createdResponse = {
-      ok: true,
-      data_version: newVer,
-      kode_booking: kodeBooking,
-      pin_checkout: plainPin,
-      booking: {
+      rowsToAppend.push(rowData);
+      createdBookings.push({
         id: id,
         kode_booking: kodeBooking,
         room_id: roomId,
@@ -454,14 +575,14 @@ function handleCreateBooking(body, isAdminManual) {
         nama_pemesan: namaPemesan,
         asal_instansi: asalInstansi,
         keperluan: keperluan,
-        keterangan: keterangan,
+        keterangan: dayKeterangan,
         pesan_ob: pesanOb,
         status_ob: 'belum',
         foto_ob: '',
         foto_ob_list: [],
-        barang_pinjam: resolvedItems,
+        barang_pinjam: plan.resolvedItems,
         no_hp: noHp,
-        tanggal: tanggal,
+        tanggal: plan.tanggal,
         jam_mulai: jamMulai,
         jam_selesai: jamSelesai,
         jam_blokir_sampai: jamBlokirSampai,
@@ -471,21 +592,118 @@ function handleCreateBooking(body, isAdminManual) {
         status: initialStatus,
         toleransi_menit: toleransiMin,
         created_at: nowIso,
-      },
+      });
+    }
+
+    var sheet = getSheet(SHEET_NAMES.BOOKINGS);
+    ensureBookingsObColumns(sheet);
+    appendSafeRows(sheet, rowsToAppend, BOOKING_PLAIN_TEXT_COLS);
+
+    if (!isAdminManual) {
+      recordRateLimitHit('rl_pub_book_' + cleanKey(body.nama_pemesan || 'anon'), 600);
+    }
+
+    var logAction = overrideFlag
+      ? isMultiDay
+        ? 'OVERRIDE_MULTI_BOOKING'
+        : 'OVERRIDE_BOOKING'
+      : isAdminManual
+      ? isMultiDay
+        ? 'CREATE_MANUAL_MULTI_BOOKING'
+        : 'CREATE_MANUAL_BOOKING'
+      : isMultiDay
+      ? 'CREATE_MULTI_BOOKING'
+      : 'CREATE_BOOKING';
+    var actorLabel = actorUser ? actorUser.username : 'public:' + namaPemesan;
+    var extraPeopleSummary =
+      tambahanOrang > 0
+        ? ' | Peserta: ' + jumlahOrang + ' + ' + tambahanOrang + ' tambahan (' + (jumlahOrang + tambahanOrang) + ' org)'
+        : '';
+    var firstItems = validDatePlans[0].resolvedItems || [];
+    var itemsSummary = firstItems.length
+      ? ' | Barang: ' +
+        firstItems
+          .map(function (it) {
+            return it.nama;
+          })
+          .join(', ')
+      : '';
+    var dateSummaryLog = isMultiDay
+      ? validDatePlans[0].tanggal +
+        ' s/d ' +
+        validDatePlans[validDatePlans.length - 1].tanggal +
+        ' (' +
+        validDatePlans.length +
+        ' hari berturut-turut)'
+      : validDatePlans[0].tanggal;
+    var codeSummaryLog = isMultiDay
+      ? createdBookings[0].kode_booking + ' .. ' + createdBookings[createdBookings.length - 1].kode_booking
+      : createdBookings[0].kode_booking;
+
+    writeLog(
+      actorLabel,
+      logAction,
+      codeSummaryLog +
+        ' | ' +
+        room.nama +
+        ' | ' +
+        dateSummaryLog +
+        ' ' +
+        jamMulai +
+        '-' +
+        jamSelesai +
+        ' (blokir s/d ' +
+        jamBlokirSampai +
+        ')' +
+        extraPeopleSummary +
+        itemsSummary +
+        (dateConflicts.length > 0 ? ' | Dilewati bentrok: ' + dateConflicts.length + ' hari' : '') +
+        (overrideFlag ? ' | OVERRIDE: ' + catatanAdmin : '')
+    );
+
+    var newVer = bumpDataVersion();
+
+    notifyBookingPayload = Object.assign({}, createdBookings[0], {
+      multi_day_count: createdBookings.length,
+      multi_day_end_date: createdBookings[createdBookings.length - 1].tanggal,
+      multi_day_codes: createdBookings.map(function (cb) {
+        return cb.kode_booking + ' (' + cb.tanggal + ')';
+      }),
+    });
+
+    createdResponse = {
+      ok: true,
+      data_version: newVer,
+      is_multi_day: isMultiDay,
+      total_days: createdBookings.length,
+      kode_booking: createdBookings[0].kode_booking,
+      pin_checkout: plainPin,
+      booking: createdBookings[0],
+      bookings: createdBookings,
+      skipped_dates: dateConflicts,
     };
   } finally {
     lock.releaseLock();
   }
 
-  // Kirim notifikasi email / Telegram ke admin SETELAH lock dilepas (untuk booking publik baru)
+  // Kirim 1 ringkasan notifikasi email / Telegram ke admin SETELAH lock dilepas (untuk booking publik baru)
   if (createdResponse && createdResponse.ok && !isAdminManual) {
     try {
-      sendNewBookingAdminNotifications(createdResponse.booking, createdRoom, createdSettings);
+      sendNewBookingAdminNotifications(
+        notifyBookingPayload || createdResponse.booking,
+        createdRoom,
+        createdSettings
+      );
     } catch (notifyErr) {
       writeLog('system', 'NOTIFY_ERROR', notifyErr.message);
     }
     // Jangan bocorkan no_hp di respons publik
     delete createdResponse.booking.no_hp;
+    if (Array.isArray(createdResponse.bookings)) {
+      createdResponse.bookings.forEach(function (item) {
+        delete item.no_hp;
+      });
+    }
   }
 
   return createdResponse;

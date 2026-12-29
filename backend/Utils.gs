@@ -58,6 +58,26 @@ function appendSafeRow(sheet, rowValues, plainTextColIndices) {
 }
 
 /**
+ * Menulis banyak baris sekaligus (batch) secara cepat & aman dengan format Plain Text
+ * (digunakan oleh fitur booking berturut-turut multi-hari).
+ */
+function appendSafeRows(sheet, rowsMatrix, plainTextColIndices) {
+  if (!rowsMatrix || !rowsMatrix.length) return -1;
+  var startRow = sheet.getLastRow() + 1;
+  var numRows = rowsMatrix.length;
+  var numCols = rowsMatrix[0].length;
+  if (plainTextColIndices && plainTextColIndices.length) {
+    plainTextColIndices.forEach(function (colIdx) {
+      if (colIdx <= numCols) {
+        sheet.getRange(startRow, colIdx, numRows, 1).setNumberFormat('@');
+      }
+    });
+  }
+  sheet.getRange(startRow, 1, numRows, numCols).setValues(rowsMatrix);
+  return startRow;
+}
+
+/**
  * Membaca seluruh baris data dari sheet menjadi array of objects sesuai HEADERS.
  */
 function readSheetObjects(sheet, headers) {
@@ -422,6 +442,18 @@ function cleanKey(val) {
 
 function formatWibDate(dateObj) {
   return Utilities.formatDate(dateObj, 'Asia/Jakarta', 'yyyy-MM-dd');
+}
+
+function addDaysToDateStr(dateStr, deltaDays) {
+  var parts = String(dateStr || '').split('-');
+  if (parts.length !== 3) return '';
+  var dt = new Date(
+    Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]) + Number(deltaDays || 0), 12, 0, 0)
+  );
+  var pad = function (n) {
+    return ('0' + n).slice(-2);
+  };
+  return dt.getUTCFullYear() + '-' + pad(dt.getUTCMonth() + 1) + '-' + pad(dt.getUTCDate());
 }
 
 function getWibMinutesNow(dateObj) {

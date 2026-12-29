@@ -49,8 +49,20 @@ function sendBookingEmailHtml(recipients, booking, room, settings) {
   var adminBookingUrl = appUrl + '/admin/bookings?status=pending';
   var instansiApp = settings.nama_instansi || 'RuangHub';
 
+  var isMultiDay = Number(booking.multi_day_count || 1) > 1;
+  var tanggalDisplay = isMultiDay
+    ? booking.tanggal +
+      ' s/d ' +
+      (booking.multi_day_end_date || booking.tanggal) +
+      ' (' +
+      booking.multi_day_count +
+      ' hari berturut-turut)'
+    : booking.tanggal;
+
   var subject =
-    '[RuangHub] Booking Baru: ' +
+    '[RuangHub] Booking Baru' +
+    (isMultiDay ? ' (' + booking.multi_day_count + ' Hari)' : '') +
+    ': ' +
     (room ? room.nama : booking.room_id) +
     ' — ' +
     booking.nama_pemesan +
@@ -76,12 +88,22 @@ function sendBookingEmailHtml(recipients, booking, room, settings) {
     '  </div>' +
     '  <div style="background:#ffffff;padding:24px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 16px 16px;">' +
     '    <table style="width:100%;border-collapse:collapse;font-size:13px;color:#1e293b;">' +
-    emailRow('Kode Booking', '<strong style="font-family:monospace;color:#059669;">' + escapeHtmlEmail(booking.kode_booking) + '</strong>') +
+    emailRow(
+      'Kode Booking',
+      isMultiDay && Array.isArray(booking.multi_day_codes)
+        ? '<strong style="font-family:monospace;color:#059669;">' +
+            escapeHtmlEmail(booking.multi_day_count + ' kode booking') +
+            '</strong><br/><span style="font-size:11px;color:#475569;">' +
+            escapeHtmlEmail(booking.multi_day_codes.slice(0, 8).join(', ')) +
+            (booking.multi_day_codes.length > 8 ? ' ...' : '') +
+            '</span>'
+        : '<strong style="font-family:monospace;color:#059669;">' + escapeHtmlEmail(booking.kode_booking) + '</strong>'
+    ) +
     emailRow('Ruangan', '<strong>' + escapeHtmlEmail(room ? room.nama : booking.room_id) + '</strong>') +
     emailRow('Pemesan', escapeHtmlEmail(booking.nama_pemesan)) +
     emailRow('Asal / Instansi', escapeHtmlEmail(booking.asal_instansi)) +
     emailRow('Keperluan', escapeHtmlEmail(booking.keperluan)) +
-    emailRow('Tanggal', escapeHtmlEmail(booking.tanggal)) +
+    emailRow('Tanggal', '<strong>' + escapeHtmlEmail(tanggalDisplay) + '</strong>') +
     emailRow(
       'Jam Pemakaian',
       '<strong>' +
@@ -115,7 +137,7 @@ function sendBookingEmailHtml(recipients, booking, room, settings) {
     'Ruangan      : ' + (room ? room.nama : booking.room_id) + '\n' +
     'Pemesan      : ' + booking.nama_pemesan + ' (' + booking.asal_instansi + ')\n' +
     'Keperluan    : ' + booking.keperluan + '\n' +
-    'Jadwal       : ' + booking.tanggal + ' ' + booking.jam_mulai + '-' + booking.jam_selesai + ' WIB\n' +
+    'Jadwal       : ' + tanggalDisplay + ' ' + booking.jam_mulai + '-' + booking.jam_selesai + ' WIB\n' +
     'Peserta      : ' + booking.jumlah_orang + ' orang\n' +
     (booking.no_hp ? 'No. HP/WA    : ' + booking.no_hp + '\n' : '') +
     (booking.pesan_ob ? 'Pesan TKC    : ' + booking.pesan_ob + '\n' : '') +
@@ -132,14 +154,22 @@ function sendBookingEmailHtml(recipients, booking, room, settings) {
 
 function sendBookingTelegramAlert(botToken, chatId, booking, room, settings) {
   var appUrl = String(settings.app_url || 'https://ruanghub-himpwk.vercel.app').replace(/\/+$/, '');
+  var isMultiDay = Number(booking.multi_day_count || 1) > 1;
+  var tanggalInfo = isMultiDay
+    ? booking.tanggal + ' s/d ' + (booking.multi_day_end_date || booking.tanggal) + ' (' + booking.multi_day_count + ' hari)'
+    : booking.tanggal;
   var text =
-    '🔔 *BOOKING BARU RUANGHUB*\n\n' +
+    '🔔 *BOOKING BARU RUANGHUB' +
+    (isMultiDay ? ' (' + booking.multi_day_count + ' HARI BERTURUT-TURUT)' : '') +
+    '*\n\n' +
     '🏢 *Ruangan:* ' + (room ? room.nama : booking.room_id) + '\n' +
     '👤 *Pemesan:* ' + booking.nama_pemesan + ' (' + booking.asal_instansi + ')\n' +
     '📝 *Keperluan:* ' + booking.keperluan + '\n' +
-    '📅 *Jadwal:* ' + booking.tanggal + ' | ' + booking.jam_mulai + '–' + booking.jam_selesai + ' WIB\n' +
+    '📅 *Jadwal:* ' + tanggalInfo + ' | ' + booking.jam_mulai + '–' + booking.jam_selesai + ' WIB\n' +
     '👥 *Peserta:* ' + booking.jumlah_orang + ' orang\n' +
-    '🎫 *Kode:* `' + booking.kode_booking + '`\n' +
+    '🎫 *Kode:* `' +
+    booking.kode_booking +
+    (isMultiDay ? '` (+' + (booking.multi_day_count - 1) + ' kode lainnya)\n' : '`\n') +
     (booking.no_hp ? '📱 *WA/HP:* ' + booking.no_hp + '\n' : '') +
     '\n👉 Tinjau di Panel Admin:\n' +
     appUrl +
