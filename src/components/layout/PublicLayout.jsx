@@ -6,6 +6,7 @@ import { RealtimeClock } from '../common/RealtimeClock';
 import { LiveIndicator } from '../common/LiveIndicator';
 import { ScrollReveal } from '../common/ScrollReveal';
 import { LoginModal } from '../auth/LoginModal';
+import { LiveChatWidget } from '../chat/LiveChatWidget';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLiveData, usePublicLiveData } from '../../hooks/useLiveData';
@@ -297,6 +298,9 @@ export function PublicLayout() {
 
       {/* Popup Login Admin beranimasi */}
       <LoginModal open={loginModalOpen} onClose={() => setLoginModalOpen(false)} />
+
+      {/* Live Chat Realtime Pegawai <-> Admin Resepsionis */}
+      <LiveChatWidget />
     </div>
   );
 }

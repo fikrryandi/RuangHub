@@ -329,4 +329,21 @@ export const api = {
   toggleRecurringSchedule: (id) => requestPost('toggleRecurringSchedule', { id }, true),
   deleteRecurringSchedule: (id) => requestPost('deleteRecurringSchedule', { id }, true),
   testAdminNotification: () => requestPost('testAdminNotification', {}, true),
+
+  // --- Live Chat Realtime (Pegawai & Admin Resepsionis) ---
+  createChatSession: ({ nama, departemen, booking_id = '' }) =>
+    requestPost('createChatSession', { nama, departemen, booking_id }, false),
+  sendChatMessage: (payload, asAdmin = false) =>
+    requestPost('sendChatMessage', payload, asAdmin),
+  getChatMessages: (payload, asAdmin = false) =>
+    requestPost('getChatMessages', payload, asAdmin, 16000),
+  getChatSessions: (params = {}) => requestPost('getChatSessions', params, true, 18000),
+  markMessageAsRead: (payload, asAdmin = false) =>
+    requestPost('markMessageAsRead', payload, asAdmin, 15000),
+  updateChatStatus: (payload) => requestPost('updateChatStatus', payload, true),
+  updateAdminPresence: (payload) => requestPost('updateAdminPresence', payload, true, 12000),
+  getAdminPresence: (chatId = '') =>
+    requestGet('getAdminPresence', chatId ? { chat_id: chatId } : {}, 12000),
+  closeChatSession: (payload, asAdmin = false) =>
+    requestPost('closeChatSession', payload, asAdmin),
 };

@@ -30,6 +30,7 @@ import { RecurringSchedulesPage } from './pages/admin/RecurringSchedulesPage';
 import { ProfilePage } from './pages/admin/ProfilePage';
 import { ObTasksPage } from './pages/admin/ObTasksPage';
 import { ItemsManagePage } from './pages/admin/ItemsManagePage';
+import { LiveChatPage } from './pages/admin/LiveChatPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -116,6 +117,14 @@ export default function App() {
                         element={
                           <ProtectedRoute requireAdmin>
                             <ActiveRoomsPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="live-chat"
+                        element={
+                          <ProtectedRoute requireAdmin>
+                            <LiveChatPage />
                           </ProtectedRoute>
                         }
                       />

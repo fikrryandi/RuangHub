@@ -48,6 +48,8 @@ function doGet(e) {
         return jsonResponse(handleCheckStatus(params));
       case 'getSettings':
         return jsonResponse(handleGetSettings(params));
+      case 'getAdminPresence':
+        return jsonResponse(getAdminPresence(params));
       default:
         return jsonResponse({ ok: false, error: 'Aksi GET tidak dikenali: ' + action });
     }
@@ -155,6 +157,26 @@ function doPost(e) {
         return jsonResponse(handleDeleteItem(body));
       case 'testAdminNotification':
         return jsonResponse(handleTestAdminNotification(body));
+
+      // --- Live Chat Realtime (Pegawai & Admin Resepsionis) ---
+      case 'createChatSession':
+        return jsonResponse(createChatSession(body));
+      case 'sendChatMessage':
+        return jsonResponse(sendChatMessage(body));
+      case 'getChatMessages':
+        return jsonResponse(getChatMessages(body));
+      case 'getChatSessions':
+        return jsonResponse(getChatSessions(body));
+      case 'markMessageAsRead':
+        return jsonResponse(markMessageAsRead(body));
+      case 'updateChatStatus':
+        return jsonResponse(updateChatStatus(body));
+      case 'updateAdminPresence':
+        return jsonResponse(updateAdminPresence(body));
+      case 'getAdminPresence':
+        return jsonResponse(getAdminPresence(body));
+      case 'closeChatSession':
+        return jsonResponse(closeChatSession(body));
 
       default:
         return jsonResponse({ ok: false, error: 'Aksi POST tidak dikenali: ' + action });

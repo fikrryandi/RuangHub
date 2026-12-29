@@ -23,6 +23,9 @@ var SHEET_NAMES = {
   SETTINGS: 'Settings',
   RECURRING: 'RecurringSchedules',
   ITEMS: 'Items',
+  CHAT_SESSIONS: 'CHAT_SESSIONS',
+  CHAT_MESSAGES: 'CHAT_MESSAGES',
+  CHAT_ADMINS: 'CHAT_ADMINS',
 };
 
 var HEADERS = {
@@ -99,6 +102,39 @@ var HEADERS = {
     'created_at',
     'updated_at',
   ],
+  CHAT_SESSIONS: [
+    'Chat_ID',
+    'Session_Token_Hash',
+    'Nama',
+    'Departemen',
+    'Booking_ID',
+    'Created_At',
+    'Last_Message',
+    'Last_Message_At',
+    'Status',
+    'Assigned_Admin',
+    'Closed_At',
+  ],
+  CHAT_MESSAGES: [
+    'Message_ID',
+    'Chat_ID',
+    'Sender',
+    'Sender_ID',
+    'Message',
+    'Timestamp',
+    'Read_Status',
+    'Client_Message_ID',
+  ],
+  CHAT_ADMINS: [
+    'Admin_ID',
+    'Username',
+    'Nama',
+    'Role',
+    'Online_Status',
+    'Last_Seen',
+    'Typing_Chat_ID',
+    'Typing_At',
+  ],
 };
 
 var DAYS_ID_BACKEND = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -106,6 +142,7 @@ var DAYS_ID_BACKEND = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'S
 var BLOCKING_STATUSES = ['pending', 'approved', 'berlangsung'];
 var VALID_ROLES = ['superadmin', 'admin', 'tkc', 'ob'];
 var VALID_OB_STATUSES = ['belum', 'proses', 'siap'];
+var VALID_CHAT_STATUSES = ['baru', 'sedang_dilayani', 'selesai'];
 
 var VALID_STATUSES = [
   'pending',

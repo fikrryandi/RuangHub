@@ -143,13 +143,18 @@ function putCachedJson(key, data, ttlSeconds) {
 
 function clearAllRuangHubCache() {
   var ver = getDataVersion();
+  var chatVer = typeof getChatVersion === 'function' ? getChatVersion() : 1;
   CacheService.getScriptCache().removeAll([
     'ruanghub_data_version',
+    'ruanghub_chat_version',
     'public_data_v_' + ver,
     'rooms_all_v_' + ver,
     'settings_v_' + ver,
     'recurring_all_v_' + ver,
     'items_all_v_' + ver,
+    'chat_sessions_v_' + chatVer,
+    'chat_messages_v_' + chatVer,
+    'chat_admin_presence_map',
   ]);
 }
 

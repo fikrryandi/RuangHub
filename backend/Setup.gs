@@ -234,6 +234,12 @@ function applySheetColumnFormats(sheet, sheetName) {
     applyRecurringSheetFormats(sheet);
   } else if (sheetName === SHEET_NAMES.ITEMS) {
     applyItemsSheetFormats(sheet);
+  } else if (
+    sheetName === SHEET_NAMES.CHAT_SESSIONS ||
+    sheetName === SHEET_NAMES.CHAT_MESSAGES ||
+    sheetName === SHEET_NAMES.CHAT_ADMINS
+  ) {
+    applyChatSheetFormats(sheet, sheetName);
   }
 }
 

@@ -52,6 +52,7 @@ const PAGE_TITLES = {
   '/admin': 'Dashboard',
   '/admin/bookings': 'Manajemen Booking',
   '/admin/sedang-dipakai': 'Ruangan Sedang Dipakai',
+  '/admin/live-chat': 'Live Chat Resepsionis',
   '/admin/tkc': 'Tugas Persiapan TKC',
   '/admin/ob': 'Tugas Persiapan TKC',
   '/admin/kalender': 'Kalender Jadwal',
@@ -127,7 +128,71 @@ export function AdminLayout() {
   const knownObTaskIdsRef = useRef(null);
   const alertedWarningsRef = useRef(new Set());
   const alertedOverdueRef = useRef(new Map());
+  const prevChatUnreadRef = useRef(null);
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
   const [overdueTick, setOverdueTick] = useState(0);
+
+  // Pantau pesan Live Chat belum dibaca di latar belakang untuk badge Sidebar & notifikasi suara Admin Resepsionis
+  useEffect(() => {
+    if (isOb || !apiConfigured) return undefined;
+    let active = true;
+    let timer = null;
+
+    const checkUnreadChats = async () => {
+      if (!active || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
+      try {
+        const res = await api.getChatSessions();
+        if (!active) return;
+        const unreadMsgs = Number(res.summary?.total_unread_messages || 0);
+        const unreadChats = Number(res.summary?.belum_dibaca || 0);
+        setChatUnreadCount(unreadChats);
+
+        if (
+          prevChatUnreadRef.current !== null &&
+          unreadMsgs > prevChatUnreadRef.current &&
+          location.pathname !== '/admin/live-chat'
+        ) {
+          const newestUnread = (res.sessions || []).find((s) => s.unread_count > 0);
+          toast.info(
+            newestUnread
+              ? `${newestUnread.nama} (${newestUnread.departemen}): "${newestUnread.last_message}"`
+              : 'Ada pesan Live Chat baru dari pegawai.',
+            'Pesan Live Chat Baru!'
+          );
+          showBrowserNotification({
+            title: newestUnread
+              ? `Live Chat Baru: ${newestUnread.nama}`
+              : 'Pesan Live Chat Baru',
+            body: newestUnread
+              ? `${newestUnread.departemen} — ${newestUnread.last_message}`
+              : 'Buka Dashboard Live Chat Resepsionis untuk membalas.',
+            tag: `livechat-${newestUnread?.chat_id || 'new'}`,
+            onClick: () => navigate('/admin/live-chat'),
+          });
+          playNotificationChime(
+            'chat_message',
+            newestUnread
+              ? `Pesan live chat baru dari ${newestUnread.nama}, departemen ${newestUnread.departemen}.`
+              : 'Ada pesan live chat baru dari pegawai.'
+          );
+        }
+        prevChatUnreadRef.current = unreadMsgs;
+      } catch {
+        // Abaikan error sementara saat polling background
+      } finally {
+        if (active) {
+          const delay = document.hidden ? 15000 : 8000;
+          timer = setTimeout(checkUnreadChats, delay);
+        }
+      }
+    };
+
+    checkUnreadChats();
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [isOb, apiConfigured, location.pathname, navigate, toast]);
 
   // Tick tiap 15 detik untuk mendeteksi booking melewati estimasi selesai secara realtime
   // bahkan ketika data_version di server belum berubah
@@ -509,6 +574,13 @@ export function AdminLayout() {
   };
 
   const handleLogout = async () => {
+    if (!isOb) {
+      try {
+        await api.updateAdminPresence({ online: false });
+      } catch {
+        // Abaikan jika gagal update status offline saat logout
+      }
+    }
     await logout();
     toast.info('Anda telah keluar dari panel admin RuangHub.');
     navigate('/admin/login', { replace: true });
@@ -538,6 +610,7 @@ export function AdminLayout() {
         activeRoomsCount={stats.active_rooms || 0}
         overdueCount={liveOverdueCount}
         obPendingCount={obPendingCount}
+        chatUnreadCount={chatUnreadCount}
         logoUrl={settings.logo_url}
         appName={webName}
         companyName={companyName}

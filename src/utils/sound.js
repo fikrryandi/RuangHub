@@ -126,6 +126,13 @@ function buildChimeWavUrl(type) {
       { start: 0.28, dur: 0.34, freq: 783.99 },
       { start: 0.44, dur: 0.65, freq: 1046.5 },
     ];
+  } else if (type === 'chat_message') {
+    // Nada ping lembut & jernih khusus pesan Live Chat masuk (E5 -> B5)
+    durationSec = 0.55;
+    notes = [
+      { start: 0.0, dur: 0.22, freq: 659.25 },
+      { start: 0.14, dur: 0.36, freq: 987.77 },
+    ];
   } else if (type === 'silent') {
     // Audio senyap sangat singkat (40ms) khusus untuk unlock autoplay mobile/desktop
     durationSec = 0.04;
