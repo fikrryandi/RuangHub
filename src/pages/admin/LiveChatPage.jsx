@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Check,
@@ -84,6 +85,7 @@ function formatWibDateTimeShort(isoStr) {
 }
 
 export function LiveChatPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const { toast } = useToast();
 
@@ -135,7 +137,13 @@ export function LiveChatPage() {
   const msgPollInFlightRef = useRef(false);
   const sessPollInFlightRef = useRef(false);
   const typingThrottleRef = useRef(0);
-  const prevUnreadTotalRef = useRef(null);
+  const prevUnreadMapRef = useRef(null);
+  const knownSessionIdsRef = useRef(null);
+  const selectedChatIdRef = useRef('');
+
+  useEffect(() => {
+    selectedChatIdRef.current = selectedChatId;
+  }, [selectedChatId]);
 
   const scrollToBottom = useCallback((smooth = true) => {
     requestAnimationFrame(() => {
@@ -224,19 +232,47 @@ export function LiveChatPage() {
         const res = await api.getChatSessions();
         setConnectionLost(false);
         if (res.summary) {
-          // Deteksi pesan baru masuk saat halaman Live Chat terbuka -> bunyikan ping lembut
-          const newTotalUnread = Number(res.summary.total_unread_messages || 0);
-          if (
-            prevUnreadTotalRef.current !== null &&
-            newTotalUnread > prevUnreadTotalRef.current
-          ) {
-            playNotificationChime('chat_message');
-          }
-          prevUnreadTotalRef.current = newTotalUnread;
           setSummary(res.summary);
         }
-        setSessions(res.sessions || []);
+        const incomingSessions = res.sessions || [];
+        setSessions(incomingSessions);
         if (res.admin_presence) setAdminPresence(res.admin_presence);
+
+        // Notifikasi langsung saat berada di halaman Live Chat:
+        // berbunyi & muncul toast bila ada sesi baru atau pesan baru pada chat lain
+        if (knownSessionIdsRef.current === null || prevUnreadMapRef.current === null) {
+          knownSessionIdsRef.current = new Set(incomingSessions.map((s) => s.chat_id));
+          prevUnreadMapRef.current = new Map(
+            incomingSessions.map((s) => [s.chat_id, Number(s.unread_count || 0)])
+          );
+        } else {
+          const newlyArrived = incomingSessions.filter((s) => {
+            if (s.status === 'selesai') return false;
+            const isNewSess = !knownSessionIdsRef.current.has(s.chat_id);
+            const prevCount = prevUnreadMapRef.current.get(s.chat_id) || 0;
+            const hasNewMsg = Number(s.unread_count || 0) > prevCount;
+            return isNewSess || hasNewMsg;
+          });
+
+          if (newlyArrived.length > 0 && !document.hidden) {
+            const first = newlyArrived[0];
+            if (first.chat_id !== selectedChatIdRef.current) {
+              toast.info(
+                `${first.nama} (${first.departemen}): "${first.last_message}"`,
+                'Pesan Live Chat Baru!'
+              );
+            }
+            playNotificationChime(
+              'chat_message',
+              `Pesan live chat baru dari ${first.nama}, departemen ${first.departemen}.`
+            );
+          }
+
+          incomingSessions.forEach((s) => {
+            knownSessionIdsRef.current.add(s.chat_id);
+            prevUnreadMapRef.current.set(s.chat_id, Number(s.unread_count || 0));
+          });
+        }
       } catch {
         setConnectionLost(true);
       } finally {
@@ -353,6 +389,15 @@ export function LiveChatPage() {
     },
     [markEmployeeMessagesRead, scrollToBottom, toast]
   );
+
+  // Buka otomatis percakapan bila admin mengklik notifikasi (?chat=CHAT_ID)
+  useEffect(() => {
+    const targetId = searchParams.get('chat');
+    if (targetId && targetId !== selectedChatId) {
+      openConversation(targetId);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, selectedChatId, openConversation, setSearchParams]);
 
   // Incremental delta polling (4 detik) pada percakapan yang sedang dibuka
   useEffect(() => {

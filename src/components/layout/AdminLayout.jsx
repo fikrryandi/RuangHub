@@ -16,6 +16,7 @@ import {
   Coffee,
   ExternalLink,
   CheckCircle2,
+  MessageCircle,
   UserCog,
   X,
 } from 'lucide-react';
@@ -128,11 +129,14 @@ export function AdminLayout() {
   const knownObTaskIdsRef = useRef(null);
   const alertedWarningsRef = useRef(new Set());
   const alertedOverdueRef = useRef(new Map());
-  const prevChatUnreadRef = useRef(null);
+  const knownChatIdsRef = useRef(null);
+  const prevChatUnreadMapRef = useRef(null);
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
+  const [unreadChatSessions, setUnreadChatSessions] = useState([]);
   const [overdueTick, setOverdueTick] = useState(0);
 
-  // Pantau pesan Live Chat belum dibaca di latar belakang untuk badge Sidebar & notifikasi suara Admin Resepsionis
+  // Pantau Live Chat masuk & pesan pegawai belum dibaca secara realtime (5 dtk aktif / 12 dtk background)
+  // Memicu: Badge Lonceng Header, Badge Sidebar, Judul Tab, Toast, Popup Desktop/HP, & Suara!
   useEffect(() => {
     if (isOb || !apiConfigured) return undefined;
     let active = true;
@@ -143,45 +147,85 @@ export function AdminLayout() {
       try {
         const res = await api.getChatSessions();
         if (!active) return;
-        const unreadMsgs = Number(res.summary?.total_unread_messages || 0);
-        const unreadChats = Number(res.summary?.belum_dibaca || 0);
-        setChatUnreadCount(unreadChats);
 
-        if (
-          prevChatUnreadRef.current !== null &&
-          unreadMsgs > prevChatUnreadRef.current &&
-          location.pathname !== '/admin/live-chat'
-        ) {
-          const newestUnread = (res.sessions || []).find((s) => s.unread_count > 0);
-          toast.info(
-            newestUnread
-              ? `${newestUnread.nama} (${newestUnread.departemen}): "${newestUnread.last_message}"`
-              : 'Ada pesan Live Chat baru dari pegawai.',
-            'Pesan Live Chat Baru!'
+        const allSessions = res.sessions || [];
+        const needAttention = allSessions.filter(
+          (s) => s.status !== 'selesai' && (s.unread_count > 0 || s.status === 'baru')
+        );
+        const unreadOnlyCount = allSessions.filter(
+          (s) => s.status !== 'selesai' && s.unread_count > 0
+        ).length;
+        const badgeCount = Math.max(unreadOnlyCount, Number(res.summary?.baru || 0));
+
+        setUnreadChatSessions(needAttention);
+        setChatUnreadCount(badgeCount);
+
+        if (knownChatIdsRef.current === null || prevChatUnreadMapRef.current === null) {
+          knownChatIdsRef.current = new Set(allSessions.map((s) => s.chat_id));
+          prevChatUnreadMapRef.current = new Map(
+            allSessions.map((s) => [s.chat_id, Number(s.unread_count || 0)])
           );
-          showBrowserNotification({
-            title: newestUnread
-              ? `Live Chat Baru: ${newestUnread.nama}`
-              : 'Pesan Live Chat Baru',
-            body: newestUnread
-              ? `${newestUnread.departemen} — ${newestUnread.last_message}`
-              : 'Buka Dashboard Live Chat Resepsionis untuk membalas.',
-            tag: `livechat-${newestUnread?.chat_id || 'new'}`,
-            onClick: () => navigate('/admin/live-chat'),
+        } else {
+          const newlyCreated = allSessions.filter(
+            (s) => !knownChatIdsRef.current.has(s.chat_id) && s.status !== 'selesai'
+          );
+          const newlyMessaged = allSessions.filter((s) => {
+            if (s.status === 'selesai') return false;
+            const prevCount = prevChatUnreadMapRef.current.get(s.chat_id) || 0;
+            return Number(s.unread_count || 0) > prevCount;
           });
-          playNotificationChime(
-            'chat_message',
-            newestUnread
-              ? `Pesan live chat baru dari ${newestUnread.nama}, departemen ${newestUnread.departemen}.`
-              : 'Ada pesan live chat baru dari pegawai.'
-          );
+
+          // Gabungkan sesi yang memicu notifikasi (hindari duplikasi untuk chat yang sama)
+          const alertTargetsMap = new Map();
+          newlyMessaged.forEach((s) => alertTargetsMap.set(s.chat_id, { session: s, type: 'message' }));
+          newlyCreated.forEach((s) => {
+            if (!alertTargetsMap.has(s.chat_id)) {
+              alertTargetsMap.set(s.chat_id, { session: s, type: 'new_session' });
+            }
+          });
+
+          const alertList = Array.from(alertTargetsMap.values());
+          const onLiveChatPage = location.pathname === '/admin/live-chat';
+          const shouldAlert = alertList.length > 0 && (!onLiveChatPage || document.hidden);
+
+          if (shouldAlert) {
+            alertList.forEach(({ session: s, type }) => {
+              const titleText =
+                type === 'new_session' ? 'Live Chat Baru Masuk!' : 'Pesan Live Chat Baru!';
+              const bodyText =
+                type === 'new_session'
+                  ? `${s.nama} (${s.departemen}) memulai percakapan Live Chat${s.booking_id ? ` • Kode: ${s.booking_id}` : ''}.`
+                  : `${s.nama} (${s.departemen}): "${s.last_message}"`;
+
+              toast.info(bodyText, titleText);
+              showBrowserNotification({
+                title: `${titleText} — ${s.nama}`,
+                body: bodyText,
+                tag: `livechat-${s.chat_id}`,
+                onClick: () => navigate(`/admin/live-chat?chat=${encodeURIComponent(s.chat_id)}`),
+              });
+            });
+
+            const first = alertList[0];
+            const speech =
+              alertList.length === 1
+                ? first.type === 'new_session'
+                  ? `Live chat baru masuk dari ${first.session.nama}, departemen ${first.session.departemen}.`
+                  : `Pesan live chat baru dari ${first.session.nama}, departemen ${first.session.departemen}.`
+                : `Ada ${alertList.length} pesan live chat baru dari pegawai. Silakan periksa menu Live Chat.`;
+            playNotificationChime('chat_message', speech);
+          }
+
+          allSessions.forEach((s) => {
+            knownChatIdsRef.current.add(s.chat_id);
+            prevChatUnreadMapRef.current.set(s.chat_id, Number(s.unread_count || 0));
+          });
         }
-        prevChatUnreadRef.current = unreadMsgs;
       } catch {
         // Abaikan error sementara saat polling background
       } finally {
         if (active) {
-          const delay = document.hidden ? 15000 : 8000;
+          const delay = document.hidden ? 12000 : 5000;
           timer = setTimeout(checkUnreadChats, delay);
         }
       }
@@ -279,7 +323,7 @@ export function AdminLayout() {
   const webName = settings.nama_web || 'Booking Room';
   const companyName = settings.nama_instansi || '';
 
-  // Perbarui judul tab browser secara realtime jika ada booking pending / tugas TKC baru
+  // Perbarui judul tab browser secara realtime jika ada booking pending / Live Chat baru / tugas TKC baru
   useEffect(() => {
     if (isOb) {
       if (obPendingCount > 0) {
@@ -289,7 +333,11 @@ export function AdminLayout() {
       }
     } else {
       const pendingCount = Number(stats.pending || 0);
-      if (pendingCount > 0) {
+      if (chatUnreadCount > 0 && pendingCount > 0) {
+        document.title = `(${chatUnreadCount + pendingCount}) Chat & Booking Baru — ${webName} Admin`;
+      } else if (chatUnreadCount > 0) {
+        document.title = `(${chatUnreadCount}) Live Chat Baru — ${webName} Admin`;
+      } else if (pendingCount > 0) {
         document.title = `(${pendingCount}) Booking Baru — ${webName} Admin`;
       } else {
         document.title = `${webName} — Panel Admin Realtime`;
@@ -298,7 +346,7 @@ export function AdminLayout() {
     return () => {
       document.title = `${webName} — Booking Ruangan Realtime`;
     };
-  }, [isOb, obPendingCount, stats.pending, webName]);
+  }, [isOb, obPendingCount, stats.pending, chatUnreadCount, webName]);
 
   // Khusus Role TKC: Deteksi booking baru di-ACC admin -> Toast + Suara Penuh + Notifikasi Desktop!
   useEffect(() => {
@@ -594,7 +642,7 @@ export function AdminLayout() {
 
   const totalNotifCount = isOb
     ? obPendingCount
-    : (stats.pending || 0) + liveOverdueCount + (stats.no_show_action || 0);
+    : (stats.pending || 0) + liveOverdueCount + (stats.no_show_action || 0) + chatUnreadCount;
 
   return (
     <div className="flex min-h-screen items-stretch bg-gradient-to-br from-slate-50 via-sky-50/40 to-emerald-50/40 dark:from-navy-950 dark:via-[#0d1d35] dark:to-navy-950">
@@ -802,6 +850,50 @@ export function AdminLayout() {
                                     Pesan: {t.pesan_ob}
                                   </p>
                                 )}
+                              </div>
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+
+                      {!isOb && unreadChatSessions.length > 0 && (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                            <span>Live Chat Masuk ({unreadChatSessions.length})</span>
+                            <Link
+                              to="/admin/live-chat"
+                              onClick={() => setNotifOpen(false)}
+                              className="hover:underline"
+                            >
+                              Buka Chat →
+                            </Link>
+                          </div>
+                          {unreadChatSessions.slice(0, 5).map((c) => (
+                            <Link
+                              key={c.chat_id}
+                              to={`/admin/live-chat?chat=${encodeURIComponent(c.chat_id)}`}
+                              onClick={() => setNotifOpen(false)}
+                              className="flex items-start gap-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50/80 p-2.5 text-xs text-emerald-950 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100"
+                            >
+                              <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <p className="truncate font-extrabold">
+                                    {c.nama} • {c.departemen}
+                                  </p>
+                                  {c.unread_count > 0 ? (
+                                    <span className="shrink-0 rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                                      {c.unread_count} baru
+                                    </span>
+                                  ) : (
+                                    <span className="shrink-0 rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                                      Chat Baru
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-0.5 line-clamp-1 text-[11px] opacity-90">
+                                  {c.last_message || 'Memulai percakapan baru'}
+                                </p>
                               </div>
                             </Link>
                           ))}
