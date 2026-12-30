@@ -8,16 +8,13 @@ import {
   Clock,
   Coffee,
   ExternalLink,
-  FolderOpen,
   Image as ImageIcon,
   Loader2,
-  MessageSquareText,
   Package,
   Phone,
   Play,
   RotateCcw,
   Search,
-  Sparkles,
   Upload,
   Users,
   Wrench,
@@ -32,9 +29,6 @@ import { Modal } from '../../components/common/Modal';
 import { EmptyState } from '../../components/common/EmptyState';
 import { formatIsoWib, formatTanggalId, getWibParts } from '../../utils/time';
 import { parseBorrowedItems } from '../../utils/items';
-
-const TKC_DRIVE_FOLDER_URL =
-  'https://drive.google.com/drive/folders/1McPiw7TGnDzXNiB9sRyPvOrvCYPX6any?usp=sharing';
 
 /**
  * Kompresi ringan di sisi klien (maks. lebar/tinggi 1600px, JPEG 0.82)
@@ -291,53 +285,6 @@ export function ObTasksPage() {
 
   return (
     <div className="space-y-6">
-      {/* Banner Header Berwarna */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-navy-950 via-teal-950 to-emerald-900 p-5 text-white shadow-elevated sm:p-7">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-400/25 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-10 left-1/3 h-40 w-40 rounded-full bg-gold-400/20 blur-3xl"
-        />
-        <div className="relative flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/20 px-3 py-1 text-[11px] font-bold text-emerald-200">
-              <Sparkles className="h-3.5 w-3.5" />
-              Panel Tim TKC • Update Otomatis Realtime
-            </span>
-            <h2 className="mt-2 text-2xl font-extrabold text-white sm:text-3xl">
-              Tugas Persiapan Ruangan
-            </h2>
-            <p className="mt-1 max-w-2xl text-xs text-slate-200/90 sm:text-sm">
-              Setiap booking yang sudah disetujui (ACC) oleh Admin langsung masuk otomatis ke daftar
-              ini lengkap dengan pesan kebutuhan dari pemesan.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href={TKC_DRIVE_FOLDER_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-xs font-bold text-white backdrop-blur transition hover:bg-white/20"
-            >
-              <FolderOpen className="h-4 w-4 text-gold-300" />
-              Folder Drive Dokumentasi TKC
-              <ExternalLink className="h-3.5 w-3.5 opacity-80" />
-            </a>
-            <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-right backdrop-blur">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200">
-                Total Tugas Aktif
-              </p>
-              <p className="tabular-nums text-3xl font-extrabold text-white">
-                {stats.total_active}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* 4 KPI Cards Berwarna */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpiCards.map((card) => {
@@ -735,26 +682,14 @@ export function ObTasksPage() {
             </div>
           )}
 
-          {/* Upload Foto Dokumentasi Persiapan ke Google Drive TKC */}
+          {/* Upload Foto Dokumentasi Persiapan TKC */}
           <div className="rounded-2xl border border-emerald-200/90 bg-emerald-50/40 p-3.5 dark:border-emerald-500/30 dark:bg-emerald-500/10">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="flex items-center gap-1.5 text-xs font-bold text-emerald-950 dark:text-emerald-200">
-                <Camera className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                Foto Dokumentasi Persiapan TKC
-              </label>
-              <a
-                href={TKC_DRIVE_FOLDER_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline dark:text-emerald-300"
-              >
-                Folder Drive TKC
-                <ExternalLink className="h-3 w-3" />
-              </a>
-            </div>
+            <label className="flex items-center gap-1.5 text-xs font-bold text-emerald-950 dark:text-emerald-200">
+              <Camera className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              Foto Dokumentasi Persiapan TKC
+            </label>
             <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">
-              Unggah foto hasil persiapan ruangan / hidangan. Foto otomatis tersimpan di folder
-              Google Drive dokumentasi TKC.
+              Unggah foto hasil persiapan ruangan / hidangan sebagai bukti dokumentasi.
             </p>
 
             <input
