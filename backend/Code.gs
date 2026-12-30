@@ -180,6 +180,14 @@ function doPost(e) {
       case 'deleteChatSession':
         return jsonResponse(deleteChatSession(body));
 
+      // --- Background Web Push Notification (PWA) ---
+      case 'savePushSubscription':
+        return jsonResponse(handleSavePushSubscription(body));
+      case 'deletePushSubscription':
+        return jsonResponse(handleDeletePushSubscription(body));
+      case 'getPushSubscriptions':
+        return jsonResponse(handleGetPushSubscriptions(body));
+
       default:
         return jsonResponse({ ok: false, error: 'Aksi POST tidak dikenali: ' + action });
     }

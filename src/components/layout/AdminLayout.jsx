@@ -18,12 +18,14 @@ import {
   CheckCircle2,
   MessageCircle,
   Repeat,
+  Smartphone,
   UserCog,
   X,
 } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { RealtimeClock } from '../common/RealtimeClock';
 import { LiveIndicator } from '../common/LiveIndicator';
+import { InstallPwaButton } from '../common/InstallPwaButton';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -44,6 +46,13 @@ import {
   requestBrowserNotificationPermission,
   showBrowserNotification,
 } from '../../utils/notifications';
+import {
+  isWebPushSupported,
+  sendTestBackgroundPush,
+  subscribeBackgroundPush,
+  syncExistingPushSubscriptionSilently,
+  unsubscribeBackgroundPush,
+} from '../../utils/pwaPush';
 import { formatTanggalId, getWibParts, timeToMinutes } from '../../utils/time';
 
 const SIDEBAR_OPEN_KEY = 'ruanghub_sidebar_desktop_open';
@@ -107,6 +116,13 @@ export function AdminLayout() {
   const [browserNotifPerm, setBrowserNotifPerm] = useState(() =>
     getBrowserNotificationPermission()
   );
+  const [pushState, setPushState] = useState({
+    supported: isWebPushSupported(),
+    configured: true,
+    active: false,
+    busy: false,
+    testing: false,
+  });
   const [notifSetupDone, setNotifSetupDone] = useState(() => {
     try {
       if (getBrowserNotificationPermission() === 'granted') {
@@ -123,6 +139,24 @@ export function AdminLayout() {
   useEffect(() => {
     initAudioAutoUnlock();
   }, []);
+
+  // Sinkronisasi diam-diam Background Web Push saat Admin / Super Admin / TKC login
+  useEffect(() => {
+    let mounted = true;
+    if (!user?.id || !isWebPushSupported()) return undefined;
+    syncExistingPushSubscriptionSilently().then((res) => {
+      if (!mounted) return;
+      setPushState((prev) => ({
+        ...prev,
+        configured: res.configured,
+        active: res.active,
+      }));
+      setBrowserNotifPerm(getBrowserNotificationPermission());
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [user?.id]);
 
   const notifRef = useRef(null);
   const profileRef = useRef(null);
@@ -474,6 +508,23 @@ export function AdminLayout() {
     markNotifSetupPermanent();
 
     if (perm === 'granted') {
+      // Sekaligus daftarkan Background Web Push agar notifikasi tetap masuk walau aplikasi ditutup
+      let pushActivated = false;
+      if (isWebPushSupported()) {
+        setPushState((p) => ({ ...p, busy: true }));
+        try {
+          await subscribeBackgroundPush();
+          pushActivated = true;
+          setPushState((p) => ({ ...p, active: true, configured: true, busy: false }));
+        } catch (err) {
+          setPushState((p) => ({
+            ...p,
+            busy: false,
+            configured: !String(err?.message || '').includes('VAPID'),
+          }));
+        }
+      }
+
       playNotificationChime(
         isOb ? 'ob_task' : 'new_booking',
         isOb
@@ -482,12 +533,19 @@ export function AdminLayout() {
       );
       showBrowserNotification({
         title: `Notifikasi ${webName} Aktif!`,
-        body: isOb
+        body: pushActivated
+          ? 'Notifikasi latar belakang aktif! Anda tetap akan menerima pemberitahuan walaupun aplikasi sedang ditutup.'
+          : isOb
           ? 'Izin tersimpan. Anda akan langsung mendengar suara notifikasi setiap ada tugas persiapan ruangan baru.'
           : 'Izin tersimpan. Anda akan langsung mendengar suara notifikasi setiap ada booking ruangan baru masuk.',
         tag: 'ruanghub-notif-enabled',
+        url: isOb ? '/admin/tkc' : '/admin',
       });
-      toast.success('Izin notifikasi suara & popup tersimpan! Tidak perlu diaktifkan ulang.');
+      toast.success(
+        pushActivated
+          ? 'Notifikasi suara & latar belakang (walau aplikasi ditutup) aktif!'
+          : 'Izin notifikasi suara & popup tersimpan! Tidak perlu diaktifkan ulang.'
+      );
     } else if (perm === 'denied') {
       playNotificationChime(isOb ? 'ob_task' : 'new_booking');
       toast.info(
@@ -496,6 +554,47 @@ export function AdminLayout() {
     } else {
       playNotificationChime(isOb ? 'ob_task' : 'new_booking');
       toast.success('Notifikasi suara aktif! Volume otomatis mengikuti perangkat Anda.');
+    }
+  };
+
+  const handleToggleBackgroundPush = async () => {
+    setPushState((p) => ({ ...p, busy: true }));
+    try {
+      if (pushState.active) {
+        await unsubscribeBackgroundPush();
+        setPushState((p) => ({ ...p, active: false, busy: false }));
+        toast.info('Notifikasi latar belakang untuk perangkat ini dimatikan.');
+      } else {
+        await subscribeBackgroundPush();
+        setBrowserNotifPerm(getBrowserNotificationPermission());
+        markNotifSetupPermanent();
+        setPushState((p) => ({ ...p, active: true, configured: true, busy: false }));
+        toast.success('Notifikasi latar belakang aktif! Tetap masuk walaupun aplikasi ditutup.');
+      }
+    } catch (err) {
+      const msg = err?.message || 'Gagal mengatur notifikasi latar belakang.';
+      setPushState((p) => ({
+        ...p,
+        busy: false,
+        configured: !msg.includes('VAPID'),
+      }));
+      toast.error(msg);
+    }
+  };
+
+  const handleSendTestBackgroundPush = async () => {
+    setPushState((p) => ({ ...p, testing: true }));
+    try {
+      const res = await sendTestBackgroundPush(isOb ? '/admin/tkc' : '/admin');
+      if (res.sent > 0) {
+        toast.success(`Tes Web Push latar belakang terkirim ke ${res.sent} perangkat Anda!`);
+      } else {
+        toast.info('Perangkat belum terdaftar. Klik "Aktifkan" terlebih dahulu.');
+      }
+    } catch (err) {
+      toast.error(err?.message || 'Gagal mengirim tes Web Push.');
+    } finally {
+      setPushState((p) => ({ ...p, testing: false }));
     }
   };
 
@@ -695,6 +794,11 @@ export function AdminLayout() {
   };
 
   const handleLogout = async () => {
+    try {
+      await unsubscribeBackgroundPush();
+    } catch {
+      // Abaikan jika gagal melepas push subscription
+    }
     if (!isOb) {
       try {
         await api.updateAdminPresence({ online: false });
@@ -765,10 +869,11 @@ export function AdminLayout() {
               </div>
             </div>
 
-            {/* Kanan: Jam Realtime + LIVE + Suara + Notifikasi + Dark Mode + Profil */}
+            {/* Kanan: Jam Realtime + LIVE + Install App + Suara + Notifikasi + Dark Mode + Profil */}
             <div className="flex items-center gap-1.5 sm:gap-2">
               <RealtimeClock className="hidden sm:inline-flex" />
               <LiveIndicator />
+              <InstallPwaButton variant="admin" />
 
               {/* Tombol Cepat Suara Notifikasi (1-klik aktifkan / senyap, volume ikut perangkat) */}
               <button
@@ -865,31 +970,61 @@ export function AdminLayout() {
                       </button>
                     </div>
 
-                    {/* Tombol Aktivasi Browser / OS Desktop Notification */}
-                    {isBrowserNotificationSupported() && browserNotifPerm !== 'granted' && (
-                      <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-[11px] text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-                        <span className="font-medium">
-                          {browserNotifPerm === 'denied'
-                            ? 'Notifikasi desktop diblokir di izin browser.'
-                            : 'Aktifkan popup notifikasi ke HP/Desktop'}
-                        </span>
-                        {browserNotifPerm === 'default' && (
+                    {/* Status & Kontrol Notifikasi Latar Belakang (Walau Aplikasi Ditutup) */}
+                    <div className="mt-2.5 rounded-xl border border-emerald-200/90 bg-emerald-50/75 p-2.5 text-[11px] dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-1.5 font-extrabold text-emerald-950 dark:text-emerald-200">
+                            <Smartphone className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                            Notifikasi Latar Belakang (Aplikasi)
+                          </p>
+                          <p className="mt-0.5 text-[10px] leading-snug text-emerald-900/80 dark:text-emerald-300/85">
+                            {!pushState.supported
+                              ? 'Install aplikasi ke Layar Utama terlebih dahulu agar notifikasi background berjalan di HP.'
+                              : !pushState.configured
+                              ? 'Menunggu kunci VAPID di Vercel agar push saat aplikasi ditutup aktif.'
+                              : pushState.active
+                              ? 'Aktif! Notifikasi tetap masuk ke perangkat ini walau aplikasi/browser ditutup.'
+                              : browserNotifPerm === 'denied'
+                              ? 'Izin notifikasi diblokir browser. Izinkan lewat pengaturan situs/HP.'
+                              : 'Aktifkan agar notif tetap masuk ke HP/PC walaupun tidak sedang membuka web.'}
+                          </p>
+                        </div>
+                        {pushState.supported && browserNotifPerm !== 'denied' && (
                           <button
                             type="button"
-                            onClick={handleEnableBrowserNotif}
-                            className="shrink-0 rounded-lg bg-emerald-600 px-2.5 py-1 font-bold text-white hover:bg-emerald-700"
+                            disabled={pushState.busy}
+                            onClick={handleToggleBackgroundPush}
+                            className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[10px] font-extrabold transition disabled:opacity-50 ${
+                              pushState.active
+                                ? 'border border-emerald-300 bg-white text-emerald-800 hover:bg-rose-50 hover:text-rose-700 dark:border-emerald-500/40 dark:bg-navy-900 dark:text-emerald-300'
+                                : 'bg-emerald-600 text-white shadow-xs hover:bg-emerald-700'
+                            }`}
                           >
-                            Aktifkan
+                            {pushState.busy
+                              ? '...'
+                              : pushState.active
+                              ? 'Aktif ✓'
+                              : 'Aktifkan'}
                           </button>
                         )}
                       </div>
-                    )}
-                    {browserNotifPerm === 'granted' && (
-                      <p className="mt-2 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Notifikasi Desktop/HP Aktif (tetap
-                        masuk walau pindah tab)
-                      </p>
-                    )}
+                      {pushState.active && (
+                        <div className="mt-2 flex items-center justify-between gap-2 border-t border-emerald-200/70 pt-2 dark:border-emerald-500/20">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                            <CheckCircle2 className="h-3 w-3" /> Terhubung ke perangkat ini
+                          </span>
+                          <button
+                            type="button"
+                            disabled={pushState.testing}
+                            onClick={handleSendTestBackgroundPush}
+                            className="rounded-md bg-emerald-600/15 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800 hover:bg-emerald-600/25 disabled:opacity-50 dark:text-emerald-200"
+                          >
+                            {pushState.testing ? 'Mengirim...' : 'Tes Push'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
 
                     <div className="mt-3 max-h-80 space-y-2 overflow-y-auto">
                       {isOb && obPendingTasks.length > 0 && (

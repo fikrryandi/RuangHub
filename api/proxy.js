@@ -1,20 +1,109 @@
 /**
  * Vercel Serverless API Proxy untuk Google Apps Script Web App RuangHub.
- * Menghilangkan seluruh masalah CORS, preflight OPTIONS, dan redirect multi-akun Google
- * di browser HP (Android Chrome / iOS Safari) maupun Desktop.
+ * - Menghilangkan seluruh masalah CORS, preflight OPTIONS, dan redirect multi-akun Google
+ *   di browser HP (Android Chrome / iOS Safari) maupun Desktop.
+ * - Otomatis memicu Web Push Notification latar belakang (even when app is closed)
+ *   untuk event penting: Booking Baru, ACC Admin (-> Tim TKC), dan Live Chat Pegawai.
  */
+import { dispatchWebPush, getGasTargetUrl, getVapidConfig } from './_pushHelper.js';
 
-const DEFAULT_API_URL =
-  'https://script.google.com/macros/s/AKfycbwuFl8YQNve2agpZ3AcLkonui2OI3Ca4VWgsmF81fSben1qdlnVWe3ibvt5hs2_6zvbzg/exec';
+async function triggerAutoWebPush(reqBody, gasJson) {
+  if (!gasJson?.ok || !getVapidConfig().configured) return;
+  const action = String(reqBody?.action || '').trim();
 
-function getTargetUrl() {
-  const raw = String(process.env.VITE_API_URL || process.env.APPS_SCRIPT_URL || '')
-    .trim()
-    .replace(/^["']|["']$/g, '');
-  if (raw && raw.startsWith('http') && !raw.includes('GANTI_DENGAN_DEPLOYMENT_ID')) {
-    return raw;
+  try {
+    // 1. Pegawai kirim booking baru -> Push ke seluruh perangkat Admin & Super Admin
+    if (action === 'createBooking' && gasJson.booking) {
+      const b = gasJson.booking;
+      const isMulti = Number(gasJson.total_days || 1) > 1;
+      const roomLabel = b.room_name || b.room_id || 'Ruangan';
+      const dateInfo = isMulti
+        ? `${gasJson.total_days} hari (${b.tanggal} s/d ${
+            gasJson.bookings?.[gasJson.bookings.length - 1]?.tanggal || b.tanggal
+          })`
+        : b.tanggal;
+
+      await dispatchWebPush({
+        roles: ['admin', 'superadmin'],
+        payload: {
+          title: isMulti
+            ? `Booking ${gasJson.total_days} Hari: ${roomLabel}`
+            : `Booking Baru: ${roomLabel}`,
+          body: `${b.nama_pemesan} (${b.asal_instansi}) • ${dateInfo} ${b.jam_mulai}–${b.jam_selesai} WIB`,
+          url: '/admin/bookings?status=pending',
+          tag: `new-booking-${b.id || Date.now()}`,
+        },
+      });
+      return;
+    }
+
+    // 2. Admin menyetujui (ACC) booking -> Push ke seluruh perangkat Tim TKC
+    if (action === 'updateBookingStatus' && String(reqBody.status).toLowerCase() === 'approved') {
+      await dispatchWebPush({
+        roles: ['tkc'],
+        payload: {
+          title: 'Tugas Persiapan TKC Baru!',
+          body: 'Admin baru saja menyetujui (ACC) permintaan booking ruangan. Ketuk untuk melihat detail persiapan & pesan pemesan.',
+          url: '/admin/tkc',
+          tag: `tkc-acc-${reqBody.booking_id || Date.now()}`,
+        },
+      });
+      return;
+    }
+
+    // 3. Admin buat booking manual langsung ACC -> Push ke seluruh perangkat Tim TKC
+    if (
+      action === 'createManualBooking' &&
+      gasJson.booking &&
+      String(gasJson.booking.status).toLowerCase() === 'approved'
+    ) {
+      const b = gasJson.booking;
+      const roomLabel = b.room_name || b.room_id || 'Ruangan';
+      const pesan = b.pesan_ob ? ` • TKC: ${String(b.pesan_ob).slice(0, 70)}` : '';
+      await dispatchWebPush({
+        roles: ['tkc'],
+        payload: {
+          title: `Siapkan Ruangan: ${roomLabel}`,
+          body: `${b.nama_pemesan} (${b.asal_instansi}) • ${b.tanggal} ${b.jam_mulai}–${b.jam_selesai} WIB${pesan}`,
+          url: '/admin/tkc',
+          tag: `tkc-manual-${b.id || Date.now()}`,
+        },
+      });
+      return;
+    }
+
+    // 4. Pegawai memulai Live Chat baru -> Push ke seluruh perangkat Admin & Super Admin
+    if (action === 'createChatSession' && gasJson.session) {
+      const s = gasJson.session;
+      await dispatchWebPush({
+        roles: ['admin', 'superadmin'],
+        payload: {
+          title: `Live Chat Baru — ${s.nama || 'Pegawai'}`,
+          body: `${s.nama || 'Pegawai'} (${s.departemen || 'Internal'}) memulai percakapan Live Chat Resepsionis.`,
+          url: `/admin/live-chat?chat=${encodeURIComponent(s.chat_id || '')}`,
+          tag: `livechat-new-${s.chat_id || Date.now()}`,
+        },
+      });
+      return;
+    }
+
+    // 5. Pegawai mengirim pesan Live Chat (bukan admin) -> Push ke Admin & Super Admin
+    if (action === 'sendChatMessage' && reqBody.session_token && !reqBody.token) {
+      const msgText = String(reqBody.message || '').trim().slice(0, 120);
+      const chatId = reqBody.chat_id || gasJson.message?.chat_id || '';
+      await dispatchWebPush({
+        roles: ['admin', 'superadmin'],
+        payload: {
+          title: 'Pesan Live Chat Baru!',
+          body: msgText ? `"${msgText}"` : 'Ada pesan baru dari pegawai di Live Chat Resepsionis.',
+          url: chatId ? `/admin/live-chat?chat=${encodeURIComponent(chatId)}` : '/admin/live-chat',
+          tag: `livechat-msg-${chatId || Date.now()}`,
+        },
+      });
+    }
+  } catch {
+    // Jangan pernah gagalkan respons utama jika pengiriman web push error
   }
-  return DEFAULT_API_URL;
 }
 
 export default async function handler(req, res) {
@@ -25,12 +114,13 @@ export default async function handler(req, res) {
     return res.status(204).end();
   }
 
-  const baseUrl = getTargetUrl();
+  const baseUrl = getGasTargetUrl();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 25000);
 
   try {
     let upstreamRes;
+    let parsedReqBody = null;
 
     if (req.method === 'GET') {
       const url = new URL(baseUrl);
@@ -49,6 +139,11 @@ export default async function handler(req, res) {
     } else if (req.method === 'POST') {
       const rawBody =
         typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {});
+      try {
+        parsedReqBody = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+      } catch {
+        parsedReqBody = null;
+      }
       upstreamRes = await fetch(baseUrl, {
         method: 'POST',
         redirect: 'follow',
@@ -66,6 +161,13 @@ export default async function handler(req, res) {
     const text = await upstreamRes.text();
     try {
       const json = JSON.parse(text);
+      // Picu Web Push background untuk aksi penting sebelum mengakhiri serverless invocation
+      if (req.method === 'POST' && parsedReqBody && json.ok) {
+        await Promise.race([
+          triggerAutoWebPush(parsedReqBody, json),
+          new Promise((resolve) => setTimeout(resolve, 3500)),
+        ]);
+      }
       return res.status(200).json(json);
     } catch {
       return res.status(502).json({

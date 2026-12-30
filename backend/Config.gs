@@ -26,6 +26,7 @@ var SHEET_NAMES = {
   CHAT_SESSIONS: 'CHAT_SESSIONS',
   CHAT_MESSAGES: 'CHAT_MESSAGES',
   CHAT_ADMINS: 'CHAT_ADMINS',
+  PUSH_SUBSCRIPTIONS: 'PushSubscriptions',
 };
 
 var HEADERS = {
@@ -135,6 +136,19 @@ var HEADERS = {
     'Last_Seen',
     'Typing_Chat_ID',
     'Typing_At',
+  ],
+  PushSubscriptions: [
+    'id',
+    'user_id',
+    'username',
+    'nama',
+    'role',
+    'endpoint',
+    'p256dh',
+    'auth',
+    'user_agent',
+    'created_at',
+    'updated_at',
   ],
 };
 

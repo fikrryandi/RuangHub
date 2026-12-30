@@ -4,6 +4,7 @@ import { Sun, Moon, Menu, X, SearchCheck, Building2, ShieldCheck, AlertCircle } 
 import { Logo } from '../common/Logo';
 import { RealtimeClock } from '../common/RealtimeClock';
 import { LiveIndicator } from '../common/LiveIndicator';
+import { InstallPwaButton } from '../common/InstallPwaButton';
 import { ScrollReveal } from '../common/ScrollReveal';
 import { LoginModal } from '../auth/LoginModal';
 import { LiveChatWidget } from '../chat/LiveChatWidget';
@@ -123,10 +124,11 @@ export function PublicLayout() {
             </nav>
           </div>
 
-          {/* Kanan: Realtime Clock (desktop/tablet) + LIVE Indicator + Dark Mode + Admin + Menu HP */}
+          {/* Kanan: Realtime Clock (desktop/tablet) + LIVE Indicator + Install App + Dark Mode + Admin + Menu HP */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <RealtimeClock className="hidden md:inline-flex" />
             <LiveIndicator />
+            <InstallPwaButton variant="public" className="hidden sm:inline-flex" />
 
             <button
               type="button"
@@ -183,6 +185,10 @@ export function PublicLayout() {
                 <SearchCheck className="h-4 w-4" />
                 Cek Status &amp; Check-in / Checkout
               </NavLink>
+              <InstallPwaButton
+                variant="mobile-menu"
+                onAfterClick={() => setMobileMenuOpen(false)}
+              />
               <button
                 type="button"
                 onClick={handleOpenAdminLogin}

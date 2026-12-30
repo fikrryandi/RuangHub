@@ -240,6 +240,8 @@ function applySheetColumnFormats(sheet, sheetName) {
     sheetName === SHEET_NAMES.CHAT_ADMINS
   ) {
     applyChatSheetFormats(sheet, sheetName);
+  } else if (sheetName === SHEET_NAMES.PUSH_SUBSCRIPTIONS) {
+    applyPushSheetFormats(sheet);
   }
 }
 
