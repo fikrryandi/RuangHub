@@ -5,7 +5,7 @@
  * - Tidak pernah meng-cache endpoint API agar data LIVE selalu akurat
  * ============================================================================ */
 
-const CACHE_NAME = 'booking-room-pwa-v1';
+const CACHE_NAME = 'booking-room-pwa-v2';
 const APP_SHELL = [
   '/',
   '/manifest.webmanifest',
